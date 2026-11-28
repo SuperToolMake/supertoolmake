@@ -90,7 +90,6 @@ const componentMap = {
   "field/link": FormFieldSelect,
   "field/array": FormFieldSelect,
   "field/json": FormFieldSelect,
-  "field/barcodeqr": FormFieldSelect,
   "field/bb_reference": FormFieldSelect,
   "field/bb_reference_single": FormFieldSelect,
   // Some validation types are the same as others, so not all types are
