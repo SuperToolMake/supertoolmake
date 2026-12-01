@@ -438,6 +438,7 @@ $: custom = {
     justify-content: center;
     border: none;
     background: transparent;
+    color: inherit;
     padding: 0;
     margin: 0;
     cursor: pointer;

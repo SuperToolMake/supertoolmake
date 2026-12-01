@@ -5951,6 +5951,7 @@
         "type": "filter",
         "label": "Filtering",
         "key": "filter",
+        "resetOn": "dataSource",
         "nested": true
       },
       {
@@ -6589,6 +6590,7 @@
             "type": "filter",
             "label": "Filtering",
             "key": "filter",
+            "resetOn": "dataSource",
             "nested": true
           },
           {
@@ -6849,6 +6851,7 @@
         "type": "filter",
         "label": "Filtering",
         "key": "filter",
+        "resetOn": "dataSource",
         "nested": true
       },
       {
@@ -7067,6 +7070,7 @@
         "type": "filter",
         "label": "Filtering",
         "key": "filter",
+        "resetOn": "dataSource",
         "nested": true
       },
       {
@@ -7342,6 +7346,7 @@
         "type": "filter",
         "label": "Filtering",
         "key": "filter",
+        "resetOn": "dataSource",
         "nested": true
       },
       {
