@@ -1,19 +1,3 @@
-// Datasource integration tests use local testcontainers; production keeps the default blacklist.
-jest.mock("@supertoolmake/backend-core", () => {
-  const actual = jest.requireActual("@supertoolmake/backend-core")
-  return {
-    ...actual,
-    utils: {
-      ...actual.utils,
-      resolveSafeHostIp: jest.fn((hostname: string) =>
-        hostname === "127.0.0.1"
-          ? Promise.resolve(hostname)
-          : actual.utils.resolveSafeHostIp(hostname)
-      ),
-    },
-  }
-})
-
 import { context } from "@supertoolmake/backend-core"
 import { generator } from "@supertoolmake/backend-core/tests"
 import {
