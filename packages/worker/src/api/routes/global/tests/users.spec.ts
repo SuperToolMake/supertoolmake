@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto"
-import { cache, middleware, tenancy } from "@supertoolmake/backend-core"
-import type { InviteUsersResponse, User } from "@supertoolmake/types"
+import { cache, context, middleware, tenancy } from "@supertoolmake/backend-core"
+import {
+  type InviteUsersResponse,
+  type OIDCUser,
+  SSOProviderType,
+  type User,
+} from "@supertoolmake/types"
 import * as userSdk from "../../../../sdk/users"
 import { mocks, structures, TestConfiguration } from "../../../../tests"
 
@@ -108,6 +113,27 @@ describe("/api/global/users", () => {
   })
 
   describe("POST /api/global/users/invite/:code/:role", () => {
+    it("does not let workspace builders grant creator permissions through invites", async () => {
+      const { code } = await config.api.users.sendUserInvite(
+        sendMailMock,
+        structures.users.newEmail()
+      )
+      const appId = "app_allowed_123"
+      const builderUser = await config.createUser({
+        ...structures.users.user(),
+        builder: { global: false, apps: [appId] },
+        admin: { global: false },
+      })
+
+      await config.login(builderUser)
+      await config.withUser(builderUser, () =>
+        config.withApp(appId, () => config.api.users.addWorkspaceIdToInvite(code, "CREATOR", 403))
+      )
+
+      const invite = await cache.invite.getCode(code, config.getTenantId())
+      expect(invite.info.apps?.[appId]).toBeUndefined()
+    })
+
     it("should be able to add workspace id to invite", async () => {
       const email = structures.users.newEmail()
       const { code } = await config.api.users.sendUserInvite(sendMailMock, email)
@@ -441,6 +467,22 @@ describe("/api/global/users", () => {
   })
 
   describe("POST /api/global/users/bulk", () => {
+    it("rejects caller-supplied IDs for new users", async () => {
+      const user = structures.users.user()
+      user._id = `us_${randomUUID()}`
+
+      const response = await config.api.users.bulkCreateUsers([user])
+
+      expect(response.created?.successful).toHaveLength(0)
+      expect(response.created?.unsuccessful).toEqual([
+        {
+          email: user.email,
+          reason: "User ID cannot be supplied when creating a user",
+        },
+      ])
+      expect(await config.getUser(user.email)).toBeUndefined()
+    })
+
     it("should ignore users existing in the same tenant", async () => {
       const user = await config.createUser()
       jest.clearAllMocks()
@@ -484,7 +526,19 @@ describe("/api/global/users", () => {
     it("should be able to create a basic user", async () => {
       const user = structures.users.user()
 
-      await config.api.users.saveUser(user)
+      const response = await config.api.users.saveUser(user)
+
+      expect(response.body._id).toMatch(/^us_/)
+    })
+
+    it("does not allow callers to choose a new user's ID", async () => {
+      const user = structures.users.user()
+      user._id = `us_${randomUUID()}`
+
+      const response = await config.api.users.saveUser(user, 400)
+
+      expect(response.body.message).toBe("User ID cannot be supplied when creating a user")
+      expect(await config.getUser(user.email)).toBeUndefined()
     })
 
     it("should be able to create an admin user", async () => {
@@ -762,6 +816,33 @@ describe("/api/global/users", () => {
       expect(response.body.data[0].email).toBe(user.email)
     })
 
+    it("does not return SSO credentials or profile fields", async () => {
+      const user = await config.createUser()
+      const ssoUser: OIDCUser = {
+        ...user,
+        oauth2: { accessToken: "secret-token" },
+        provider: "oidc",
+        providerType: SSOProviderType.OIDC,
+        profile: { displayName: "profile-secret" },
+        thirdPartyProfile: { id: "third-party-secret" },
+        ssoId: "sso-secret",
+        forceResetPassword: true,
+      }
+      await config.doInTenant(() => context.getGlobalDB().put(ssoUser))
+
+      const response = await config.api.users.searchUsers({
+        query: { string: { email: user.email } },
+      })
+
+      expect(response.body.data[0]).not.toHaveProperty("oauth2")
+      expect(response.body.data[0]).not.toHaveProperty("provider")
+      expect(response.body.data[0]).not.toHaveProperty("providerType")
+      expect(response.body.data[0]).not.toHaveProperty("profile")
+      expect(response.body.data[0]).not.toHaveProperty("thirdPartyProfile")
+      expect(response.body.data[0]).not.toHaveProperty("ssoId")
+      expect(response.body.data[0]).not.toHaveProperty("forceResetPassword")
+    })
+
     it("should support fuzzy email fragments", async () => {
       const email = structures.users.newEmail()
       await config.createUser({ email })
@@ -995,6 +1076,27 @@ describe("/api/global/users", () => {
   })
 
   describe("POST /api/global/users/:userId/permission/:role", () => {
+    it("does not let workspace builders grant creator permissions", async () => {
+      const workspaceId = "app_allowed_123"
+      const targetUser = await config.createUser()
+      const builderUser = await config.createUser({
+        ...structures.users.user(),
+        builder: { global: false, apps: [workspaceId] },
+        admin: { global: false },
+      })
+
+      await config.login(builderUser)
+      await config.withUser(builderUser, () =>
+        config.withApp(workspaceId, () =>
+          config.api.users.addUserToWorkspace(targetUser._id!, targetUser._rev!, "CREATOR", 403)
+        )
+      )
+
+      const user = await config.getUser(targetUser.email)
+      expect(user.roles?.[workspaceId]).toBeUndefined()
+      expect(user.builder?.creator).toBeUndefined()
+    })
+
     it("should assign CREATOR role and set builder properties", async () => {
       const user = await config.createUser()
       const workspaceId = "app_123456789"

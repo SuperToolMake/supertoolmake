@@ -1,5 +1,6 @@
 import { randomUUID as uuidv4 } from "node:crypto"
-import { sql } from "@supertoolmake/backend-core"
+import { isIP } from "node:net"
+import { utils as coreUtils, sql } from "@supertoolmake/backend-core"
 import {
   type ConnectionInfo,
   DatasourceFeature,
@@ -166,10 +167,10 @@ function processBindings(bindings: SqlQueryBinding): SqlQueryBinding {
 }
 
 class PostgresIntegration extends Sql implements DatasourcePlus {
-  private readonly client: Client
+  private pgClient?: Client
   private readonly config: PostgresConfig
   private index = 1
-  private open: boolean
+  private open = false
 
   PRIMARY_KEYS_SQL = () => `
   SELECT pg_namespace.nspname table_schema
@@ -299,20 +300,37 @@ class PostgresIntegration extends Sql implements DatasourcePlus {
   constructor(config: PostgresConfig) {
     super(SqlClient.POSTGRES)
     this.config = config
+  }
 
-    const newConfig: ClientConfig = {
-      ...this.config,
+  private get client(): Client {
+    if (!this.pgClient) {
+      throw new Error("Postgres client is not connected")
+    }
+    return this.pgClient
+  }
+
+  // Pass only supported fields so callers cannot supply a connectionString or
+  // stream that bypasses host validation.
+  private async createClient(): Promise<Client> {
+    const { host } = this.config
+    const ip = await coreUtils.resolveSafeHostIp(host)
+    const clientConfig: ClientConfig = {
+      host: ip,
+      port: this.config.port,
+      database: this.config.database,
+      user: this.config.user,
+      password: this.config.password,
       ssl: this.config.ssl
         ? {
             rejectUnauthorized: this.config.rejectUnauthorized,
             ca: this.config.ca,
             key: this.config.clientKey,
             cert: this.config.clientCert,
+            ...(isIP(host) === 0 && { servername: host }),
           }
         : undefined,
     }
-    this.client = new Client(newConfig)
-    this.open = false
+    return new Client(clientConfig)
   }
 
   async testConnection() {
@@ -349,6 +367,9 @@ class PostgresIntegration extends Sql implements DatasourcePlus {
     if (this.open) {
       return
     }
+    if (!this.pgClient) {
+      this.pgClient = await this.createClient()
+    }
     try {
       await this.client.connect()
     } catch (error) {
@@ -371,7 +392,12 @@ class PostgresIntegration extends Sql implements DatasourcePlus {
 
   closeConnection() {
     return new Promise<void>((resolve, reject) => {
-      this.client.end((err: any) => {
+      const client = this.pgClient
+      if (!client) {
+        resolve()
+        return
+      }
+      client.end((err: any) => {
         this.open = false
         if (err) {
           reject(err)

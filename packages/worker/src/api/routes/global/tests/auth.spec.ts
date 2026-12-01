@@ -306,6 +306,25 @@ describe("/api/global/auth", () => {
     })
   })
 
+  describe("POST /api/global/auth/init", () => {
+    it("does not sign attacker-controlled authentication claims", async () => {
+      const response = await config.request
+        .post("/api/global/auth/init")
+        .set(config.tenantIdHeaders())
+        .send({ userId: "us_attacker", sessionId: "attacker-session", exp: 9999999999 })
+        .expect(200)
+      const cookies = response.headers["set-cookie"]
+      const initCookie = (Array.isArray(cookies) ? cookies : [cookies]).find((cookie: string) =>
+        cookie.startsWith(`${constants.Cookie.Init}=`)
+      )
+      expect(initCookie).toBeDefined()
+
+      const encodedToken = decodeURIComponent(initCookie!.split(";")[0].split("=")[1])
+      const payload = JSON.parse(Buffer.from(encodedToken.split(".")[1], "base64url").toString())
+      expect(payload).toEqual({ iat: expect.any(Number) })
+    })
+  })
+
   describe("oidc", () => {
     afterEach(() => {
       nock.cleanAll()
