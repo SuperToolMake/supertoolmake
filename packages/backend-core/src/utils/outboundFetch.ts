@@ -1,12 +1,15 @@
 import http from "node:http"
 import https from "node:https"
-import type { LookupFunction } from "node:net"
+import { isIP, type LookupFunction } from "node:net"
 import fetch, { Headers, type RequestInit, type Response } from "node-fetch"
 import { isBlacklisted, resolveAddress } from "../blacklist"
 
 const MAX_REDIRECTS = 5
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"])
 const SENSITIVE_REDIRECT_HEADERS = ["authorization", "cookie", "cookie2", "proxy-authorization"]
+const BLOCKED_HOST_MESSAGE = "Host is blocked or could not be resolved safely."
+const HOSTNAME_PATTERN =
+  /^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*\.?$/i
 
 function parseUrl(url: string): URL {
   let parsed: URL
@@ -45,6 +48,37 @@ async function resolveSafePinnedIp(url: string): Promise<string> {
   }
 
   return addresses[0]
+}
+
+// Drivers must connect to the returned address rather than resolving the
+// supplied hostname again, otherwise DNS rebinding can bypass the blacklist.
+export async function resolveSafeHostIp(hostname: string): Promise<string> {
+  if (!isIP(hostname) && !HOSTNAME_PATTERN.test(hostname)) {
+    throw new Error(BLOCKED_HOST_MESSAGE)
+  }
+
+  const addresses = await resolveAddress(hostname)
+  if (addresses.length === 0) {
+    throw new Error(BLOCKED_HOST_MESSAGE)
+  }
+
+  for (const address of addresses) {
+    if (await isBlacklisted(address)) {
+      throw new Error(BLOCKED_HOST_MESSAGE)
+    }
+  }
+
+  // Drivers may not reliably fall back between address families when pinned.
+  return addresses.find((address) => !address.includes(":")) ?? addresses[0]
+}
+
+export function createSafeLookup(): LookupFunction {
+  return (hostname, options, callback) => {
+    resolveSafeHostIp(hostname).then(
+      (ip) => createPinnedLookup(ip)(hostname, options, callback),
+      (error) => callback(error, "", 4)
+    )
+  }
 }
 
 // Always pin to the first resolved IP address to avoid DNS rebinding attacks.

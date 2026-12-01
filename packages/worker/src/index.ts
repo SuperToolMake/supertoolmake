@@ -18,6 +18,7 @@ import koaBody, { HttpMethodEnum } from "koa-body"
 import api from "./api"
 import { loadTemplateConfig } from "./constants/templates"
 import env from "./environment"
+import { getSessionCookieKey } from "./sessionCookieKey"
 
 const koaSession = require("koa-session").default
 
@@ -36,7 +37,7 @@ bootstrap()
 
 const app: Application = new Application()
 
-app.keys = ["secret", "key"]
+app.keys = [getSessionCookieKey(coreEnv.JWT_SECRET)]
 app.proxy = true
 
 // set up top level koa middleware

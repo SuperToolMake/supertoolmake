@@ -61,6 +61,37 @@ const stripUsers = (users: (User | StrippedUser)[]): StrippedUser[] => {
   }))
 }
 
+const sensitiveSearchFields = [
+  "password",
+  "oauth2",
+  "provider",
+  "providerType",
+  "profile",
+  "thirdPartyProfile",
+  "ssoId",
+  "forceResetPassword",
+] as const
+
+const sanitizeSearchResponse = ({
+  response,
+  canViewUsers,
+}: {
+  response: SearchUsersResponse
+  canViewUsers: boolean
+}): SearchUsersResponse => {
+  const safeUsers = response.data.map((user) => {
+    const safeUser = { ...user }
+    for (const field of sensitiveSearchFields) {
+      Reflect.deleteProperty(safeUser, field)
+    }
+    return safeUser
+  })
+  return {
+    ...response,
+    data: canViewUsers ? safeUsers : stripUsers(safeUsers),
+  }
+}
+
 export const save = async (ctx: UserCtx<UnsavedUser, SaveUserResponse>) => {
   try {
     const currentUserId = ctx.user?._id
@@ -229,10 +260,10 @@ export const search = async (ctx: UserCtx<SearchUsersRequest, SearchUsersRespons
 
   if (hasWorkspaceId) {
     const response = await searchWorkspaceUsers(body)
-    if (!users.hasBuilderPermissions(ctx.user)) {
-      response.data = stripUsers(response.data)
-    }
-    ctx.body = response
+    ctx.body = sanitizeSearchResponse({
+      response,
+      canViewUsers: users.hasBuilderPermissions(ctx.user),
+    })
     return
   }
 
@@ -258,11 +289,10 @@ export const search = async (ctx: UserCtx<SearchUsersRequest, SearchUsersRespons
     }
   }
 
-  if (!users.hasBuilderPermissions(ctx.user)) {
-    response.data = stripUsers(response.data)
-  }
-
-  ctx.body = response
+  ctx.body = sanitizeSearchResponse({
+    response,
+    canViewUsers: users.hasBuilderPermissions(ctx.user),
+  })
 }
 
 const DEFAULT_USER_LIMIT = 8
@@ -488,6 +518,9 @@ export const addWorkspaceIdToInvite = async (
   ctx: UserCtx<void, UpdateInviteResponse, { code: string; role: string }>
 ) => {
   const { code, role } = ctx.params
+  if (role === "CREATOR" && !users.isAdmin(ctx.user)) {
+    ctx.throw(403, "Only global admins can assign creator permissions")
+  }
 
   const workspaceId = await backendCoreUtils.getWorkspaceIdFromCtx(ctx)
   if (!workspaceId) {
@@ -595,6 +628,9 @@ async function handleUserWorkspacePermission(
   userId: string,
   role: string | undefined
 ) {
+  if (role === "CREATOR" && !users.isAdmin(ctx.user)) {
+    ctx.throw(403, "Only global admins can assign creator permissions")
+  }
   const { _rev } = ctx.request.body
   if (!_rev) {
     ctx.throw(400, "rev is required")

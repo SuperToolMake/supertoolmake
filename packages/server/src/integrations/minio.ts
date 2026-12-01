@@ -1,3 +1,6 @@
+import http from "node:http"
+import https from "node:https"
+import { utils as coreUtils } from "@supertoolmake/backend-core"
 import {
   type ConnectionInfo,
   DatasourceFeature,
@@ -109,17 +112,29 @@ const SCHEMA: Integration = getSchema()
 
 export class MinioIntegration implements IntegrationBase {
   private config: MinioConfig
-  private client: Client
+  private client?: Client
 
   constructor(config: MinioConfig) {
     this.config = config
-    this.client = new Client({
-      endPoint: config.endpoint,
-      port: config.port,
-      useSSL: config.useSSL,
-      accessKey: config.accessKey,
-      secretKey: config.secretKey,
-    })
+  }
+
+  private async getClient(): Promise<Client> {
+    if (!this.client) {
+      const ip = await coreUtils.resolveSafeHostIp(this.config.endpoint)
+      const lookup = coreUtils.createPinnedLookup(ip)
+      const transportAgent = this.config.useSSL
+        ? new https.Agent({ lookup })
+        : new http.Agent({ lookup })
+      this.client = new Client({
+        endPoint: this.config.endpoint,
+        port: this.config.port,
+        useSSL: this.config.useSSL,
+        accessKey: this.config.accessKey,
+        secretKey: this.config.secretKey,
+        transportAgent,
+      })
+    }
+    return this.client
   }
 
   async testConnection(): Promise<ConnectionInfo> {
@@ -127,7 +142,7 @@ export class MinioIntegration implements IntegrationBase {
       connected: false,
     }
     try {
-      const buckets = await this.client.listBuckets()
+      const buckets = await (await this.getClient()).listBuckets()
       response.connected = buckets !== undefined
     } catch (e: any) {
       response.error = e.message as string
@@ -137,10 +152,11 @@ export class MinioIntegration implements IntegrationBase {
 
   async create(query: MinioQuery): Promise<unknown> {
     try {
+      const client = await this.getClient()
       const { object, metadata, bucketName } = this.parseQuery(query)
 
       if (query.extra.actionType === "putObject") {
-        return await this.client.putObject(bucketName, object as string, metadata as Buffer)
+        return await client.putObject(bucketName, object as string, metadata as Buffer)
       }
 
       throw new Error(`actionType ${query.extra.actionType} does not exist for create`)
@@ -152,11 +168,12 @@ export class MinioIntegration implements IntegrationBase {
 
   async read(query: MinioQuery): Promise<unknown> {
     try {
+      const client = await this.getClient()
       const { object, bucketName } = this.parseQuery(query)
 
       switch (query.extra.actionType) {
         case "getObject": {
-          const stream = await this.client.getObject(bucketName, object as string)
+          const stream = await client.getObject(bucketName, object as string)
           const chunks: Uint8Array[] = []
           for await (const chunk of stream) {
             chunks.push(chunk)
@@ -167,7 +184,7 @@ export class MinioIntegration implements IntegrationBase {
           const prefix =
             typeof query.json === "string" ? query.json : (query.json as any)?.prefix || ""
           const objects: string[] = []
-          const stream = this.client.listObjects(bucketName, prefix, true)
+          const stream = client.listObjects(bucketName, prefix, true)
           for await (const obj of stream) {
             if (obj.name) {
               objects.push(obj.name)
@@ -179,7 +196,7 @@ export class MinioIntegration implements IntegrationBase {
           const prefix =
             typeof query.json === "string" ? query.json : (query.json as any)?.prefix || ""
           const objects: string[] = []
-          const stream = this.client.listObjectsV2(bucketName, prefix, true)
+          const stream = client.listObjectsV2(bucketName, prefix, true)
           for await (const obj of stream) {
             if (obj.name) {
               objects.push(obj.name)
@@ -188,7 +205,7 @@ export class MinioIntegration implements IntegrationBase {
           return objects
         }
         case "statObject": {
-          return await this.client.statObject(bucketName, object as string)
+          return await client.statObject(bucketName, object as string)
         }
         default: {
           throw new Error(`actionType ${query.extra.actionType} does not exist for read`)
@@ -202,12 +219,13 @@ export class MinioIntegration implements IntegrationBase {
 
   async copy(query: MinioQuery): Promise<unknown> {
     try {
+      const client = await this.getClient()
       const { object, bucketName } = this.parseQuery(query)
       const destinationBucket = query.extra.destinationBucket || bucketName
 
       switch (query.extra.actionType) {
         case "copyObject": {
-          return await this.client.copyObject(
+          return await client.copyObject(
             destinationBucket,
             object as string,
             `${bucketName}/${object as string}`
@@ -218,7 +236,7 @@ export class MinioIntegration implements IntegrationBase {
           const objectNames = objects.map((obj: any) => (typeof obj === "string" ? obj : obj.name))
           const results = []
           for (const objName of objectNames) {
-            const result = await this.client.copyObject(
+            const result = await client.copyObject(
               destinationBucket,
               objName,
               `${bucketName}/${objName}`
@@ -239,18 +257,19 @@ export class MinioIntegration implements IntegrationBase {
 
   async delete(query: MinioQuery): Promise<unknown> {
     try {
+      const client = await this.getClient()
       const { object, bucketName } = this.parseQuery(query)
 
       switch (query.extra.actionType) {
         case "removeObject": {
-          await this.client.removeObject(bucketName, object as string)
+          await client.removeObject(bucketName, object as string)
           return { deleted: "ok" }
         }
         case "removeObjects": {
           const objects = Array.isArray(query.json) ? query.json : [query.json]
           const objectNames = objects.map((obj: any) => (typeof obj === "string" ? obj : obj.name))
           for (const objName of objectNames) {
-            await this.client.removeObject(bucketName, objName)
+            await client.removeObject(bucketName, objName)
           }
           return { deleted: "ok" }
         }

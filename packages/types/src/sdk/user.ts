@@ -4,5 +4,6 @@ export interface SaveUserOpts {
   currentUserId?: string
   skipPasswordValidation?: boolean
   allowChangingEmail?: boolean
+  allowSsoProviderUserId?: boolean
   isAccountHolder?: boolean
 }

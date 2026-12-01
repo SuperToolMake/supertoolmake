@@ -178,6 +178,32 @@ describe("queries SDK", () => {
       })
     })
 
+    it("preserves prototype-named keys in enriched JSON", async () => {
+      const json = Object.fromEntries([
+        ["__proto__", { injected: true }],
+        ["constructor", "value"],
+      ])
+
+      const result = await enrichContext({ json })
+
+      expect(Object.hasOwn(result.json, "__proto__")).toBe(true)
+      expect(result.json.__proto__).toEqual({ injected: true })
+      expect(result.json.constructor).toBe("value")
+      expect(Object.getPrototypeOf(result.json)).toBe(Object.prototype)
+    })
+
+    it("preserves a parameterized __proto__ filter key in JSON templates", async () => {
+      const result = await enrichContext({ json: '{"{{ key }}":"fixed"}' }, { key: "__proto__" })
+
+      expect(result.json).toStrictEqual(JSON.parse('{"__proto__":"fixed"}'))
+    })
+
+    it("preserves a parameterized __proto__ key in query fields", async () => {
+      const result = await enrichContext({ "{{ key }}": "fixed" }, { key: "__proto__" })
+
+      expect(result).toStrictEqual(JSON.parse('{"__proto__":"fixed"}'))
+    })
+
     it("falls back to requestBody when json is blank", async () => {
       const result = await enrichContext({
         json: "",

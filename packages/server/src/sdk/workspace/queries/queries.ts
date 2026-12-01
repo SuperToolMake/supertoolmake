@@ -43,6 +43,15 @@ const enrichJsonTemplate = (template: string, parameters: object, options: Enric
     options
   )
 
+const setJsonKey = (target: Record<string, JSONValue>, key: string, value: JSONValue) => {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+}
+
 const enrichJsonValue = (
   value: JSONValue,
   parameters: object,
@@ -63,7 +72,7 @@ const enrichJsonValue = (
       continue
     }
     const enrichedKey = processTemplateString(key, parameters, options)
-    enrichedQuery[enrichedKey] = enrichJsonValue(fieldValue, parameters, options)
+    setJsonKey(enrichedQuery, enrichedKey, enrichJsonValue(fieldValue, parameters, options))
   }
   return enrichedQuery
 }
@@ -83,11 +92,15 @@ const enrichContextObject = async (
     const isJsonField = JSON_TEMPLATE_FIELDS.has(enrichedKey)
     const jsonOptions: EnrichJsonOptions = { ...options, preserveNullValues: isJsonField }
     if (typeof fieldValue === "string") {
-      enrichedQuery[enrichedKey] = isJsonField
-        ? enrichJsonTemplate(fieldValue, parameters, jsonOptions)
-        : processTemplateString(fieldValue, parameters, options)
+      setJsonKey(
+        enrichedQuery,
+        enrichedKey,
+        isJsonField
+          ? enrichJsonTemplate(fieldValue, parameters, jsonOptions)
+          : processTemplateString(fieldValue, parameters, options)
+      )
     } else {
-      enrichedQuery[enrichedKey] = enrichJsonValue(fieldValue, parameters, jsonOptions)
+      setJsonKey(enrichedQuery, enrichedKey, enrichJsonValue(fieldValue, parameters, jsonOptions))
     }
   }
   return enrichedQuery
