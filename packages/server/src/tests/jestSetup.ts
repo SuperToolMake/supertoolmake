@@ -1,19 +1,3 @@
-// SQL integration tests use local testcontainers; production keeps the default blacklist.
-jest.mock("@supertoolmake/backend-core", () => {
-  const actual = jest.requireActual("@supertoolmake/backend-core")
-  return {
-    ...actual,
-    utils: {
-      ...actual.utils,
-      resolveSafeHostIp: jest.fn((hostname: string) =>
-        hostname === "127.0.0.1"
-          ? Promise.resolve(hostname)
-          : actual.utils.resolveSafeHostIp(hostname)
-      ),
-    },
-  }
-})
-
 // Startup refreshes every workspace's client files. Keep that background work out of
 // integration tests; client library uploads are covered in their own test suite.
 jest.mock("../utilities/fileSystem", () => ({
