@@ -103,8 +103,6 @@ async function runBuild(entry, outfile) {
     preserveSymlinks: true,
     metafile: true,
     external: [
-      "deasync",
-      "mock-aws-s3",
       "nock",
       "bull",
       "bcrypt",

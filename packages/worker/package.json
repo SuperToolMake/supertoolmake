@@ -36,7 +36,6 @@
     "@koa/router": "13.1.0",
     "@techpass/passport-openidconnect": "1.0.0",
     "@types/global-agent": "2.1.1",
-    "aws-sdk": "2.1692.0",
     "bcrypt": "6.0.0",
     "bull": "4.10.1",
     "dotenv": "8.6.0",
