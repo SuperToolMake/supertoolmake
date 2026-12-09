@@ -1,4 +1,4 @@
-FROM node:26.15.0-bookworm-slim
+FROM node:22.23.5-alpine
 
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-check="scripts/watchtower-hooks/pre-check.sh"
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-update="scripts/watchtower-hooks/pre-update.sh"
@@ -13,9 +13,7 @@ ENV BUDIBASE_ENVIRONMENT=PRODUCTION
 ENV SERVICE=app-service
 ENV TOP_LEVEL_PATH=/
 
-RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq \
-    && rm -rf /var/lib/apt/lists/*
-RUN npm install --global yarn@1.22.22 pm2
+RUN yarn global add pm2
 
 WORKDIR /
 
@@ -32,8 +30,9 @@ RUN ./scripts/removeWorkspaceDependencies.sh package.json
 
 # Install yarn packages with caching
 ARG TARGETPLATFORM
-RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} CXXFLAGS="-std=c++20" YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production \
+RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production \
     && yarn cache clean \
+    && apk del g++ make python3 jq \
     && rm -rf /tmp/* /root/.node-gyp /usr/local/lib/node_modules/npm/node_modules/node-gyp
 
 COPY packages/server/dist/ dist/
