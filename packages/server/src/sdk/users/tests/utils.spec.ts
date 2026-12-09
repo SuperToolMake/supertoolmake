@@ -2,7 +2,7 @@ import { context, db, roles } from "@supertoolmake/backend-core"
 import tk from "timekeeper"
 
 import TestConfiguration from "../../../tests/utilities/TestConfiguration"
-import { getGlobalUser } from "../../../utilities/global"
+import { getGlobalUser, getRawGlobalUser, processUser } from "../../../utilities/global"
 import { fetchMetadata, rawUserMetadata, syncGlobalUsers } from "../utils"
 
 describe("syncGlobalUsers", () => {
@@ -18,6 +18,26 @@ describe("syncGlobalUsers", () => {
   })
 
   afterAll(config.end)
+
+  it("rejects a non-user global document through metadata lookup", async () => {
+    await config.doInContext(config.devWorkspaceId, async () => {
+      const id = "config_non_user_lookup"
+      await context.getGlobalDB().put({ _id: id, password: "private-test-password" })
+      await expect(getRawGlobalUser(id)).rejects.toMatchObject({ status: 404 })
+    })
+  })
+
+  it("strips sensitive fields from users without workspace roles", async () => {
+    const user = {
+      _id: "us_example",
+      tenantId: "tenant_example",
+      email: "user@example.com",
+      oauth2: { accessToken: "private-test-token" },
+    }
+
+    const processed = await processUser(user)
+    expect(processed).not.toHaveProperty("oauth2")
+  })
 
   it("the default user is synced", async () => {
     await config.doInContext(config.devWorkspaceId, async () => {

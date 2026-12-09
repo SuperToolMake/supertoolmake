@@ -1,4 +1,4 @@
-import { roles, utils } from "@supertoolmake/backend-core"
+import { db, roles, utils } from "@supertoolmake/backend-core"
 import type { UserMetadata } from "@supertoolmake/types"
 import { SSOProviderType, type UserSSO } from "@supertoolmake/types"
 import * as setup from "./utilities"
@@ -51,6 +51,28 @@ describe("/users", () => {
   })
 
   describe("update", () => {
+    it("rejects a non-user document ID", async () => {
+      const user = await config.createUser()
+      await config.api.user.update({ ...user, _id: `qu_${utils.newid()}` }, { status: 400 })
+    })
+
+    it("does not write unrelated document fields from user metadata", async () => {
+      const user = await config.createUser()
+      const metadata = {
+        ...user,
+        _rev: undefined,
+        type: "automation",
+        definition: { trigger: { stepId: "APP" } },
+        tableId: "ta_attacker",
+      }
+
+      const { id } = await config.api.user.update(metadata)
+      const stored = await db.getDB(config.getDevWorkspaceId()).get<UserMetadata>(id)
+      expect(stored).not.toHaveProperty("type")
+      expect(stored).not.toHaveProperty("definition")
+      expect(stored.tableId).toBe("ta_users")
+    })
+
     it("should be able to update the user", async () => {
       const user: UserMetadata = await config.createUser({
         _id: `us_update${utils.newid()}`,
@@ -123,6 +145,10 @@ describe("/users", () => {
   })
 
   describe("destroy", () => {
+    it("rejects a non-user document ID", async () => {
+      await config.api.user.destroy(`qu_${utils.newid()}`, { status: 400 })
+    })
+
     it("should be able to delete the user", async () => {
       const user = await config.createUser()
       const res = await config.api.user.destroy(user._id!)

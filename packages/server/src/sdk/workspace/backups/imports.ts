@@ -5,10 +5,9 @@ import { join } from "node:path"
 import { db as dbCore, encryption, objectStore } from "@supertoolmake/backend-core"
 import { utils } from "@supertoolmake/shared-core"
 import type { Database } from "@supertoolmake/types"
-import * as tar from "tar"
 import { ObjectStoreBuckets } from "../../../constants"
 import { budibaseTempDir } from "../../../utilities/budibaseDir"
-import { downloadTemplate } from "../../../utilities/fileSystem"
+import { downloadTemplate, extractTarball } from "../../../utilities/fileSystem"
 import { ATTACHMENT_DIRECTORY, DB_EXPORT_FILE, GLOBAL_DB_EXPORT_FILE } from "./constants"
 
 type TemplateType = {
@@ -44,10 +43,7 @@ export async function untarFile(file: { path: string }) {
   const tmpPath = join(budibaseTempDir(), uuid())
   await fsp.mkdir(tmpPath)
   // extract the tarball
-  await tar.extract({
-    cwd: tmpPath,
-    file: file.path,
-  })
+  await extractTarball(file.path, tmpPath)
   return tmpPath
 }
 

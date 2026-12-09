@@ -92,7 +92,8 @@ export const createTempFolder = (item: string) => {
 export const extractTarball = async (fromFilePath: string, toPath: string) => {
   await tar.extract({
     file: fromFilePath,
-    C: toPath,
+    cwd: toPath,
+    filter: (_path, entry) => entry.type !== "Link" && entry.type !== "SymbolicLink",
   })
 }
 
