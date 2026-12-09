@@ -1,6 +1,19 @@
-import { constants, db } from "@supertoolmake/backend-core"
+import { Readable } from "node:stream"
+import { constants, db, objectStore } from "@supertoolmake/backend-core"
 import nock from "nock"
+import * as fileSystem from "../../../utilities/fileSystem"
 import { afterAll as _afterAll, getConfig, getRequest } from "./utilities"
+
+jest.mock("@supertoolmake/backend-core", () => {
+  const actual = jest.requireActual("@supertoolmake/backend-core")
+  return {
+    ...actual,
+    objectStore: {
+      ...actual.objectStore,
+      getReadStream: jest.fn(),
+    },
+  }
+})
 
 describe("/static", () => {
   const request = getRequest()
@@ -12,6 +25,30 @@ describe("/static", () => {
 
   beforeAll(async () => {
     await config.init()
+  })
+
+  describe("/api/assets/:appId/*file", () => {
+    it("does not serve private attachments through the public asset route", async () => {
+      const serveLocally = jest.spyOn(fileSystem, "shouldServeLocally").mockResolvedValue(false)
+      const getReadStream = objectStore.getReadStream as jest.MockedFunction<
+        typeof objectStore.getReadStream
+      >
+      getReadStream.mockResolvedValue({
+        stream: Readable.from(["private attachment"]),
+        contentType: "text/plain",
+      })
+
+      try {
+        await request
+          .get(`/api/assets/${config.getProdWorkspaceId()}/attachments/private.txt`)
+          .set(config.publicHeaders())
+          .expect(404)
+        expect(getReadStream).not.toHaveBeenCalled()
+      } finally {
+        getReadStream.mockReset()
+        serveLocally.mockRestore()
+      }
+    })
   })
 
   describe("/app", () => {

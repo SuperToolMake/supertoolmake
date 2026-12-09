@@ -1,4 +1,4 @@
-FROM node:22.23.5-alpine
+FROM node:26.15.0-bookworm-slim
 
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-check="scripts/watchtower-hooks/pre-check.sh"
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-update="scripts/watchtower-hooks/pre-update.sh"
@@ -6,9 +6,9 @@ LABEL com.centurylinklabs.watchtower.lifecycle.post-update="scripts/watchtower-h
 LABEL com.centurylinklabs.watchtower.lifecycle.post-check="scripts/watchtower-hooks/post-check.sh"
 
 
-# handle node-gyp
-RUN apk add --no-cache --virtual .gyp python3 make g++ jq
-RUN yarn global add pm2
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install --global yarn@1.22.22 pm2
 
 WORKDIR /
 
@@ -26,9 +26,7 @@ RUN ../scripts/removeWorkspaceDependencies.sh package.json
 
 ARG TARGETPLATFORM
 RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production
-# Remove unneeded data from file system to reduce image size
-RUN apk del .gyp \
-    && yarn cache clean
+RUN yarn cache clean
 
 COPY packages/worker/dist/ dist/
 COPY packages/worker/docker_run.sh .
