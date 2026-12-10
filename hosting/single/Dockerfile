@@ -1,8 +1,9 @@
 ARG BASEIMG=apache/couchdb:3.5.1
-FROM node:22.23.5-slim AS build
+FROM node:26.15.0-bookworm-slim AS build
 
 # Install node-gyp dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq
+RUN npm install --global yarn@1.22.22 pm2
 
 # Copy and install dependencies
 WORKDIR /app
@@ -23,7 +24,7 @@ RUN ./scripts/removeWorkspaceDependencies.sh packages/worker/package.json
 RUN jq 'del(.scripts.postinstall)' package.json > temp.json && mv temp.json package.json
 RUN ./scripts/removeWorkspaceDependencies.sh package.json
 ARG TARGETPLATFORM
-RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production --frozen-lockfile
+RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} CXXFLAGS="-std=c++20" YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production --frozen-lockfile
 
 # Copy the actual code
 COPY packages/server/dist packages/server/dist
@@ -45,15 +46,11 @@ ENV TARGETBUILD=$TARGETBUILD
 
 # Install base dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends software-properties-common nginx uuid-runtime redis-server libaio1 gettext-base python3-pip python3-venv wget curl
+    apt-get install -y --no-install-recommends software-properties-common nginx uuid-runtime redis-server libatomic1 libaio1 gettext-base python3-pip python3-venv wget curl
 
-# Install Node.js 22
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y nodejs && \
-    node -e 'const [major, minor, patch] = process.versions.node.split(".").map(Number); if (major !== 22 || minor < 23 || (minor === 23 && patch < 4)) process.exit(1)'
-
-# We use pm2 in order to run multiple node processes in a single container
-RUN npm install --global pm2
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /usr/local/lib/node_modules/pm2 /usr/local/lib/node_modules/pm2
+RUN ln -s /usr/local/lib/node_modules/pm2/bin/pm2 /usr/local/bin/pm2
 
 # Setup nginx
 COPY hosting/single/nginx/nginx.conf /etc/nginx
