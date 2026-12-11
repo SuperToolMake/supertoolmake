@@ -14,6 +14,8 @@ import { EmptyFilterOption, LogicalOperator } from "@supertoolmake/types"
 import { get } from "svelte/store"
 import { getContext, onDestroy } from "svelte"
 import { createAutoRefresh } from "@/utils/autoRefresh"
+import { getProviderRestoreState, setProviderRestoreState } from "@/utils/dataProviderCache"
+import { isBackNavigation } from "@/utils/navigationRestore"
 
 type ProviderDatasource = Exclude<DataFetchDatasource, UserDatasource>
 
@@ -36,7 +38,24 @@ let containerEl: HTMLDivElement
 let scrollObserver: IntersectionObserver | null = null
 let loadingNext = false
 
+const getRestoreFingerprint = () =>
+  JSON.stringify({
+    dataSource,
+    query,
+    sortColumn,
+    sortOrder,
+    limit,
+    paginate,
+    scrollPages,
+    maxItems,
+  })
+
 const createFetch = (datasource: ProviderDatasource) => {
+  const componentId = get(component)?.id
+  const restoreState =
+    componentId && !get(builderStore).inBuilder && isBackNavigation()
+      ? getProviderRestoreState({ componentId, fingerprint: getRestoreFingerprint() })
+      : undefined
   return fetchData({
     API,
     datasource,
@@ -48,6 +67,37 @@ const createFetch = (datasource: ProviderDatasource) => {
       paginate,
       scrollPages,
       maxItems,
+      restoreState,
+    },
+  })
+}
+
+const saveRestoreState = () => {
+  const componentId = get(component)?.id
+  if (!componentId || get(builderStore).inBuilder) {
+    return
+  }
+  const state = get(fetch)
+  // Only cache fully loaded and stable state
+  if (!state.loaded || state.loading) {
+    return
+  }
+  setProviderRestoreState({
+    componentId,
+    fingerprint: getRestoreFingerprint(),
+    restoreState: {
+      features: {
+        supportsSearch: state.supportsSearch,
+        supportsSort: state.supportsSort,
+        supportsPagination: state.supportsPagination,
+      },
+      definition: state.definition,
+      schema: state.schema,
+      rows: state.rows,
+      info: state.info,
+      pageNumber: state.pageNumber,
+      cursor: state.cursor,
+      cursors: state.cursors,
     },
   })
 }
@@ -218,6 +268,7 @@ $: if (!scrollPages) {
 onDestroy(() => {
   autoRefreshActions.clear()
   disconnectObserver()
+  saveRestoreState()
 })
 </script>
 

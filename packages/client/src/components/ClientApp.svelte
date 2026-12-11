@@ -30,6 +30,7 @@ import {
   sidePanelStore,
   themeStore,
 } from "@/stores"
+import { handleHistoryBack, handleRouteHashChange } from "@/utils/navigationRestore"
 import Component from "./Component.svelte"
 import CustomThemeWrapper from "./CustomThemeWrapper.svelte"
 import DeviceBindingsProvider from "./context/DeviceBindingsProvider.svelte"
@@ -105,6 +106,17 @@ let fontsLoaded = false
 // Load app config
 // @ts-expect-error TODO(mel): Idk fix?
 onMount(async () => {
+  // Register these before loading the app so that navigating during
+  // startup is still handled
+  const handlePopState = () => {
+    handleHistoryBack()
+  }
+  const handleNavigationHashChange = () => {
+    handleRouteHashChange()
+  }
+  window.addEventListener("popstate", handlePopState)
+  window.addEventListener("hashchange", handleNavigationHashChange)
+
   document.fonts.ready.then(() => {
     fontsLoaded = true
   })
@@ -148,6 +160,8 @@ onMount(async () => {
   window.addEventListener("hashchange", handleHashChange)
   return () => {
     window.removeEventListener("hashchange", handleHashChange)
+    window.removeEventListener("popstate", handlePopState)
+    window.removeEventListener("hashchange", handleNavigationHashChange)
   }
 })
 

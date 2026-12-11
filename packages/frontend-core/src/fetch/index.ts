@@ -62,6 +62,8 @@ export type DataFetchDefinition =
       name?: string
     }
 
+export type { DataFetchRestoredState } from "./DataFetch"
+
 // Constructs a new fetch model for a certain datasource
 export const fetchData = <T extends DataFetchDatasource, Type extends T["type"] = T["type"]>({
   API,
