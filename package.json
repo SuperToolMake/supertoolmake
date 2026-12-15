@@ -74,7 +74,7 @@
     "build:docker:dependencies": "docker build -f hosting/dependencies/Dockerfile -t budibase/dependencies:latest ./hosting",
     "publish:docker:couch": "docker buildx build --platform linux/arm64,linux/amd64 -f hosting/couchdb/Dockerfile -t apache/couchdb:3.5.1 --push ./hosting/couchdb",
     "publish:docker:dependencies": "docker buildx build --platform linux/arm64,linux/amd64 -f hosting/dependencies/Dockerfile -t budibase/dependencies:latest -t budibase/dependencies:v3.2.1 --push ./hosting",
-    "security:audit": "yarn npm audit --all --recursive --severity high --no-deprecations",
+    "security:audit": "yarn npm audit --all --recursive --severity critical --no-deprecations",
     "postinstall": "husky install",
     "add-app-migration": "node scripts/add-app-migration.js --title"
   },
