@@ -12,7 +12,6 @@
     "@types/jest": "30.0.0",
     "@types/node": "26.6.11",
     "@types/proper-lockfile": "4.1.4",
-    "audit-ci": "7.1.0",
     "esbuild": "0.28.1",
     "esbuild-node-externals": "1.14.0",
     "husky": "8.0.3",
@@ -75,7 +74,7 @@
     "build:docker:dependencies": "docker build -f hosting/dependencies/Dockerfile -t budibase/dependencies:latest ./hosting",
     "publish:docker:couch": "docker buildx build --platform linux/arm64,linux/amd64 -f hosting/couchdb/Dockerfile -t apache/couchdb:3.5.1 --push ./hosting/couchdb",
     "publish:docker:dependencies": "docker buildx build --platform linux/arm64,linux/amd64 -f hosting/dependencies/Dockerfile -t budibase/dependencies:latest -t budibase/dependencies:v3.2.1 --push ./hosting",
-    "security:audit": "yarn audit-ci --critical --config .audit-ci.json",
+    "security:audit": "yarn npm audit --all --recursive --severity high --no-deprecations",
     "postinstall": "husky install",
     "add-app-migration": "node scripts/add-app-migration.js --title"
   },

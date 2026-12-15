@@ -105,7 +105,7 @@ jobs:
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
-      - name: Run audit-ci
+      - name: Audit dependencies for high and critical vulnerabilities
         run: yarn security:audit
 
   build:
