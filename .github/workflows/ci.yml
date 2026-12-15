@@ -41,8 +41,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - run: yarn lint
 
   audit:
@@ -57,9 +80,32 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn --frozen-lockfile
-      - name: Run audit-ci
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+      - name: Audit dependencies for critical vulnerabilities
         run: yarn security:audit
 
   build:
@@ -75,12 +121,41 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       # Run build all the projects
       - name: Build
         run: yarn build
+      - name: Check client assets for the server image
+        run: |
+          test -s packages/server/client/budibase-client.js
+          test -s packages/server/client/manifest.json
+          test -s packages/server/client/package.json
+          diff -qr packages/client/dist/chunks packages/server/client/chunks
       # Check the types of the projects built via esbuild
       - name: Check types
         run: |
@@ -104,7 +179,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
       - name: Pull testcontainers images
         run: |
           docker pull testcontainers/ryuk:0.5.1 &
@@ -113,15 +187,39 @@ jobs:
 
           wait $(jobs -p)
 
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            yarn test -- --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix --since=${{ env.NX_BASE_BRANCH }}
-            yarn test -- --scope=@supertoolmake/builder --scope=@supertoolmake/client --since=${{ env.NX_BASE_BRANCH }}
+            yarn test --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix --since=${{ env.NX_BASE_BRANCH }}
+            yarn test --scope=@supertoolmake/builder --scope=@supertoolmake/client --since=${{ env.NX_BASE_BRANCH }}
           else
-            yarn test -- --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix
-            yarn test -- --scope=@supertoolmake/builder --scope=@supertoolmake/client --no-prefix
+            yarn test --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix
+            yarn test --scope=@supertoolmake/builder --scope=@supertoolmake/client --no-prefix
           fi
 
   test-worker:
@@ -138,12 +236,35 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test worker
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            AFFECTED=$(yarn --silent nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/worker)
+            AFFECTED=$(yarn nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/worker)
             if [ -z "$AFFECTED" ]; then
               echo "No affected tests to run"
               exit 0
@@ -178,7 +299,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
 
       - name: Load dotenv
         id: dotenv
@@ -207,7 +327,31 @@ jobs:
 
           wait $(jobs -p)
 
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library - necessary for component tests
         run: yarn build:client
@@ -232,7 +376,7 @@ jobs:
           # DEBUG: testcontainers*
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            AFFECTED=$(yarn --silent nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/server)
+            AFFECTED=$(yarn nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/server)
             if [ -z "$AFFECTED" ]; then
               echo "No affected tests to run"
               exit 0
@@ -260,8 +404,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library
         run: yarn build:client

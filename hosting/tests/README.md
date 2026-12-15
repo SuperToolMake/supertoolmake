@@ -23,10 +23,11 @@ apt install -y nodejs
 node -v
 ```
 
-Install yarn and lerna:
+Install corepack (provides the Yarn version pinned in package.json), jest and lerna:
 
 ```
-npm install -g yarn jest lerna
+npm install --global corepack@0.37.0 jest lerna
+corepack enable
 ```
 
 #### Install Docker
@@ -39,7 +40,7 @@ Check the versions of each installed version. This process was tested with the v
 
 - Docker: 22.11.0
 - node: 16.15.1
-- yarn: 1.22.19
+- yarn: 4.19.0 (via corepack)
 - lerna: 5.1.4
 
 #### Get the Code

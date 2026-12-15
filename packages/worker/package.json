@@ -15,7 +15,6 @@
   "scripts": {
     "prebuild": "rimraf dist/",
     "build": "node ../../scripts/build.js",
-    "postbuild": "copyfiles -f ../../yarn.lock ./dist/",
     "check:types": "tsc -p tsconfig.json --noEmit --paths null",
     "build:dev": "yarn prebuild && tsc --build --watch --preserveWatchOutput",
     "run:docker": "node --enable-source-maps dist/index.js",
@@ -29,11 +28,11 @@
   "author": "Budibase",
   "license": "GPL-3.0",
   "dependencies": {
+    "@koa/router": "13.1.0",
     "@supertoolmake/backend-core": "*",
     "@supertoolmake/shared-core": "*",
     "@supertoolmake/string-templates": "*",
     "@supertoolmake/types": "*",
-    "@koa/router": "13.1.0",
     "@techpass/passport-openidconnect": "1.0.0",
     "@types/global-agent": "2.1.1",
     "bcrypt": "6.0.0",
@@ -65,21 +64,24 @@
   },
   "devDependencies": {
     "@types/jsonwebtoken": "9.0.3",
-    "@types/koa": "3.0.1",
+    "@types/koa": "3.0.6",
     "@types/koa__router": "12.0.4",
     "@types/lodash": "4.14.200",
     "@types/mailparser": "^3.4.6",
-    "@types/smtp-server": "^3.5.13",
     "@types/node-fetch": "2.6.4",
     "@types/nodemailer": "8.0.0",
+    "@types/smtp-server": "^3.5.13",
+    "copyfiles": "2.4.1",
+    "jest": "30.0.5",
+    "mailparser": "3.9.36",
     "nock": "^13.5.4",
     "nodemon": "3.1.14",
     "rimraf": "3.0.2",
-    "mailparser": "3.9.36",
     "smtp-server": "3.19.17",
     "superagent": "^10.1.1",
     "supertest": "7.2.2",
-    "timekeeper": "2.2.0"
+    "timekeeper": "2.2.0",
+    "typescript": "5.9.2"
   },
   "nx": {
     "targets": {

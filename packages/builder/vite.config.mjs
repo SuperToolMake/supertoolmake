@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
       setupFiles: ["./vitest.setup.js"],
       globals: true,
       environment: "jsdom",
+      // Let jsdom provide storage instead of Node's file-backed globals.
+      execArgv: ["--no-webstorage"],
       deps: {
         web: {
           transformCss: true,
