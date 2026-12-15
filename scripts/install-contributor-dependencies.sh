@@ -69,4 +69,5 @@ asdf plugin add python
 
 asdf install
 
-npm install -g yarn
+npm install --global corepack@0.37.0
+corepack enable

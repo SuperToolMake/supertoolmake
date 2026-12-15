@@ -44,9 +44,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
 
-      - run: cd scripts && yarn
+      - uses: ./.github/actions/setup-yarn
+
+      - run: cd scripts && yarn install --immutable
       - name: Tag release
         id: tag-release
         run: |
@@ -76,9 +77,32 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
 
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
 
       - name: Build
         run: yarn build

@@ -1,60 +1,65 @@
 const fs = require("fs")
 const path = require("path")
-const { execSync } = require("child_process")
+const semver = require("semver")
 
 // Get the version argument from the command line
 const version = process.argv[2]
 if (!version) {
-  console.error("Usage: node update-workspace-dependencies.js <version>")
+  console.error("Usage: node syncLocalDependencies.js <version>")
   process.exit(1)
 }
 
-// Get the list of workspaces with mismatched dependencies
-const output = execSync("yarn --silent workspaces info --json", {
-  encoding: "utf-8",
-})
-const data = JSON.parse(output)
+const packagesDir = path.join(__dirname, "..", "packages")
 
-const workspaces = Object.keys(data).filter(key => {
-  return data[key].mismatchedWorkspaceDependencies?.length
-})
+// Enumerate the workspaces locally instead of relying on `yarn workspaces info`,
+// which was removed in Yarn 4
+const workspaces = fs
+  .readdirSync(packagesDir)
+  .map(dir => path.join(packagesDir, dir))
+  .filter(dir => fs.existsSync(path.join(dir, "package.json")))
+  .map(dir => ({
+    dir,
+    manifest: JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf-8")),
+  }))
 
-// Loop through each workspace and update the dependencies
-workspaces.forEach(workspace => {
-  const dependencies = data[workspace].mismatchedWorkspaceDependencies
+const workspaceVersions = new Map(
+  workspaces.map(({ manifest }) => [manifest.name, manifest.version])
+)
 
-  // Loop through each dependency and update its version in package.json
-  const packageJsonPath = path.join(data[workspace].location, "package.json")
-  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf-8"))
+workspaces.forEach(({ dir, manifest }) => {
   let hasChanges = false
+  const sections = ["dependencies", "devDependencies", "peerDependencies"]
 
-  dependencies.forEach(dependency => {
-    if (packageJson.dependencies?.[dependency]) {
-      packageJson.dependencies[dependency] = version
-      hasChanges = true
+  sections.forEach(section => {
+    const dependencies = manifest[section]
+    if (!dependencies) {
+      return
     }
-    if (packageJson.devDependencies?.[dependency]) {
-      packageJson.devDependencies[dependency] = version
-      hasChanges = true
-    }
-    if (packageJson.peerDependencies?.[dependency]) {
-      packageJson.peerDependencies[dependency] = version
-      hasChanges = true
-    }
+
+    Object.entries(dependencies).forEach(([dependency, range]) => {
+      const workspaceVersion = workspaceVersions.get(dependency)
+      if (!workspaceVersion) {
+        return
+      }
+
+      let satisfied = false
+      try {
+        satisfied = semver.satisfies(workspaceVersion, range)
+      } catch {
+        // An unparseable range counts as mismatched
+      }
+
+      if (!satisfied) {
+        dependencies[dependency] = version
+        hasChanges = true
+      }
+    })
   })
 
-  // Write changes to package.json if there are any
   if (hasChanges) {
     fs.writeFileSync(
-      packageJsonPath,
-      JSON.stringify(packageJson, null, 2) + "\n"
+      path.join(dir, "package.json"),
+      JSON.stringify(manifest, null, 2) + "\n"
     )
   }
 })
-
-const rootPackageJson = JSON.parse(fs.readFileSync("package.json", "utf-8"))
-delete rootPackageJson["resolutions"]
-fs.writeFileSync(
-  "package.json",
-  JSON.stringify(rootPackageJson, null, 2) + "\n"
-)

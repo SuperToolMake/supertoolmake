@@ -67,6 +67,15 @@ typings/
 # Yarn Integrity file
 .yarn-integrity
 
+# Yarn 4 local artifacts (install state cache); patches/plugins/releases are committed if added
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+scripts/.yarn/
+
 # dotenv environment variables file
 .env
 !hosting/.env

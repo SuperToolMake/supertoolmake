@@ -18,12 +18,13 @@
     "check:types": "tsc -p tsconfig.json --noEmit --paths null"
   },
   "devDependencies": {
-    "nano": "11.0.6",
     "@types/json-schema": "^7.0.15",
-    "@types/koa": "3.0.0",
+    "@types/koa": "3.0.6",
     "@types/nodemailer": "8.0.0",
     "@types/redlock": "4.0.7",
     "koa-useragent": "^4.1.0",
-    "rimraf": "3.0.2"
+    "nano": "11.0.6",
+    "rimraf": "3.0.2",
+    "typescript": "5.9.2"
   }
 }

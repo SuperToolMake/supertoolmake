@@ -8,7 +8,7 @@ LABEL com.centurylinklabs.watchtower.lifecycle.post-check="scripts/watchtower-ho
 
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install --global yarn@1.22.22 pm2
+RUN npm install --global corepack@0.37.0 pm2 && corepack enable
 
 WORKDIR /
 
@@ -20,13 +20,17 @@ RUN chmod +x ./scripts/removeWorkspaceDependencies.sh
 
 WORKDIR /app
 COPY packages/worker/package.json .
-COPY packages/worker/dist/yarn.lock .
+COPY yarn.lock .yarnrc.yml ./
+COPY package.json /tmp/root-package.json
 
-RUN ../scripts/removeWorkspaceDependencies.sh package.json
+RUN jq --slurpfile root /tmp/root-package.json \
+    '.packageManager = $root[0].packageManager | .resolutions = $root[0].resolutions' \
+    package.json > temp.json && mv temp.json package.json \
+    && ../scripts/removeWorkspaceDependencies.sh package.json
 
 ARG TARGETPLATFORM
-RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production
-RUN yarn cache clean
+RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cache/yarn,sharing=locked \
+    YARN_GLOBAL_FOLDER=/var/cache/yarn yarn workspaces focus --all --production
 
 COPY packages/worker/dist/ dist/
 COPY packages/worker/docker_run.sh .

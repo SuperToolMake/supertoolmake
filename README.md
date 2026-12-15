@@ -141,7 +141,8 @@ To pass environment variables, use the --env flag during creation (e.g., --env M
 
 <h4>Starting</h4>
 
-`yarn` - installs the dependencies
+`npm install --global corepack@0.37.0 && corepack enable` - one-time setup, provides the Yarn version pinned in package.json
+<br />`yarn` - installs the dependencies
 <br />`yarn dev` - runs SuperToolMake locally
 
 You will know yarn dev has worked correctly when there are no build errors of course, but also you will see the following containers running:

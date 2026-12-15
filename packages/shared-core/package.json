@@ -21,7 +21,9 @@
     "@supertoolmake/types": "*"
   },
   "devDependencies": {
-    "rimraf": "3.0.2"
+    "jest": "30.0.5",
+    "rimraf": "3.0.2",
+    "typescript": "5.9.2"
   },
   "nx": {
     "targets": {
