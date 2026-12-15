@@ -51,7 +51,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -65,7 +65,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - run: yarn lint
 
   audit:
@@ -90,7 +90,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -104,7 +104,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Audit dependencies for critical vulnerabilities
         run: yarn security:audit
 
@@ -131,7 +131,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -145,11 +145,17 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       # Run build all the projects
       - name: Build
         run: yarn build
+      - name: Check client assets for the server image
+        run: |
+          test -s packages/server/client/budibase-client.js
+          test -s packages/server/client/manifest.json
+          test -s packages/server/client/package.json
+          diff -qr packages/client/dist/chunks packages/server/client/chunks
       # Check the types of the projects built via esbuild
       - name: Check types
         run: |
@@ -191,7 +197,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -205,7 +211,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
@@ -240,7 +246,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -254,7 +260,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test worker
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
@@ -331,7 +337,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -345,7 +351,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library - necessary for component tests
         run: yarn build:client
@@ -408,7 +414,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -422,7 +428,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library
         run: yarn build:client

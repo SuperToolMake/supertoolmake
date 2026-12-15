@@ -88,7 +88,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Install dependencies
         if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
@@ -102,7 +102,7 @@ jobs:
             .yarn/install-state.gz
             node_modules
             packages/*/node_modules
-          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'yarn.lock') }}
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build
         run: yarn build

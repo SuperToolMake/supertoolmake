@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "scripts": {
     "prebuild": "rimraf dist/ client/",
-    "build": "node ./scripts/build.js",
+    "build": "yarn prebuild && node ./scripts/build.js && yarn postbuild",
     "postbuild": "copyfiles -a -u 3 '../client/dist/**/*.js' client && copyfiles -f ../client/manifest.json client && copyfiles -f ../client/package.json client",
     "check:types": "tsc -p tsconfig.json --noEmit --paths null",
     "build:isolated-vm-lib:snippets": "esbuild --minify --bundle src/jsRunner/bundles/snippets.ts --outfile=src/jsRunner/bundles/snippets.ivm.bundle.js --platform=node --format=iife --global-name=snippets",
