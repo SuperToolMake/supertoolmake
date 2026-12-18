@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG BASEIMG=apache/couchdb:3.5.1
 
-FROM node:26.15.0-bookworm-slim AS yarn
+FROM node:26.15.1-bookworm-slim AS yarn
 RUN npm install --global corepack@0.37.0 pm2 && corepack enable
 
 # Validate the full workspace lockfile before pruning the production manifests

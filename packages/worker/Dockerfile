@@ -1,4 +1,4 @@
-FROM node:26.15.0-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-check="scripts/watchtower-hooks/pre-check.sh"
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-update="scripts/watchtower-hooks/pre-update.sh"
