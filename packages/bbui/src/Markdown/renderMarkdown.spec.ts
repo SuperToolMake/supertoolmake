@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { renderMarkdown } from "./renderMarkdown"
+import { renderMarkdown, sanitizeMarkdownHtml } from "./renderMarkdown"
 
 describe("renderMarkdown", () => {
   it("preserves safe HTML used for email layouts", () => {
@@ -19,6 +19,18 @@ describe("renderMarkdown", () => {
     )
 
     expect(html).toBe("")
+  })
+
+  it("sanitizes HTML passed directly to the rich-text preview", () => {
+    const html = sanitizeMarkdownHtml(
+      '<strong>Safe</strong><script>alert(1)</script><img src="https://example.com/x.png" onerror="alert(1)">'
+    )
+
+    expect(html).toBe('<strong>Safe</strong><img src="https://example.com/x.png" />')
+  })
+
+  it("preserves rich-text highlights", () => {
+    expect(renderMarkdown("<mark>Highlighted</mark>")).toBe("<p><mark>Highlighted</mark></p>\n")
   })
 
   it("removes executable attributes, URLs, and styles", () => {

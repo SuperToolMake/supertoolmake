@@ -28,7 +28,11 @@ describe("/static", () => {
   })
 
   describe("/api/assets/:appId/*file", () => {
-    it("does not serve private attachments through the public asset route", async () => {
+    it.each([
+      "attachments/private.txt",
+      "private.html",
+      "private.js",
+    ])("does not serve non-client files through the public asset route: %s", async (file) => {
       const serveLocally = jest.spyOn(fileSystem, "shouldServeLocally").mockResolvedValue(false)
       const getReadStream = objectStore.getReadStream as jest.MockedFunction<
         typeof objectStore.getReadStream
@@ -40,7 +44,7 @@ describe("/static", () => {
 
       try {
         await request
-          .get(`/api/assets/${config.getProdWorkspaceId()}/attachments/private.txt`)
+          .get(`/api/assets/${config.getProdWorkspaceId()}/${file}`)
           .set(config.publicHeaders())
           .expect(404)
         expect(getReadStream).not.toHaveBeenCalled()

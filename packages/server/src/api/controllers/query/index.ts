@@ -6,6 +6,7 @@ import {
   type CreateDatasourceRequest,
   type Datasource,
   type DeleteQueryResponse,
+  DocumentType,
   type ExecuteQueryRequest,
   type ExecuteV1QueryResponse,
   type ExecuteV2QueryResponse,
@@ -37,6 +38,7 @@ import sdk from "../../../sdk"
 import { Thread, ThreadType } from "../../../threads"
 import type { QueryEvent, QueryEventParameters } from "../../../threads/definitions"
 import { invalidateCachedVariable } from "../../../threads/utils"
+import { assertDocumentIdType } from "../../../utilities/documentId"
 import { save as saveDatasource } from "../datasource"
 import { RestImporter } from "./import"
 import { mergePreviewSchema } from "./schema"
@@ -69,7 +71,7 @@ function containsHandlebarsBinding(value: unknown): boolean {
 
 function validateQueryInputs(parameters: QueryEventParameters) {
   for (const [key, value] of Object.entries(parameters)) {
-    if (containsHandlebarsBinding(value)) {
+    if (containsHandlebarsBinding(key) || containsHandlebarsBinding(value)) {
       throw new Error(
         `Parameter '${key}' input contains a handlebars binding - this is not allowed.`
       )
@@ -191,6 +193,10 @@ export async function save(ctx: UserCtx<SaveQueryRequest, SaveQueryResponse>) {
   const db = context.getWorkspaceDB()
   const query: Query = ctx.request.body
 
+  if (query._id) {
+    assertDocumentIdType(query._id, DocumentType.QUERY)
+  }
+
   // Validate query name
   if (!query?.name.match(ValidQueryNameRegex)) {
     ctx.throw(400, "Invalid query name")
@@ -263,6 +269,9 @@ export async function preview(ctx: UserCtx<PreviewQueryRequest, PreviewQueryResp
   const queryId = ctx.request.body.queryId
   // the body contains the makings of a query, which has not been saved yet
   const query: Query = ctx.request.body
+  if (queryId) {
+    assertDocumentIdType(queryId, DocumentType.QUERY)
+  }
   // hasn't been saved, new query
   if (!(queryId || query._id)) {
     query.nullDefaultSupport = true
@@ -414,6 +423,7 @@ async function execute(
   ctx: UserCtx<ExecuteQueryRequest, ExecuteV2QueryResponse | ExecuteV1QueryResponse>,
   opts = { rowsOnly: false, isAutomation: false }
 ) {
+  assertDocumentIdType(ctx.params.queryId, DocumentType.QUERY)
   const db = context.getWorkspaceDB()
 
   const query = await db.get<Query>(ctx.params.queryId)
@@ -504,6 +514,7 @@ const removeDynamicVariables = async (queryId: string) => {
 export async function destroy(ctx: UserCtx<void, DeleteQueryResponse>) {
   const db = context.getWorkspaceDB()
   const queryId = ctx.params.queryId as string
+  assertDocumentIdType(queryId, DocumentType.QUERY)
   await removeDynamicVariables(queryId)
   await db.remove(ctx.params.queryId, ctx.params.revId)
   ctx.body = { message: `Query deleted.` }

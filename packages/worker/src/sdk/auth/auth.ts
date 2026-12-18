@@ -7,7 +7,12 @@ import {
   sessions,
   tenancy,
 } from "@supertoolmake/backend-core"
-import { EmailTemplatePurpose, type PlatformLogoutOpts, type User } from "@supertoolmake/types"
+import {
+  EmailTemplatePurpose,
+  type PlatformLogoutOpts,
+  type User,
+  UserStatus,
+} from "@supertoolmake/types"
 import jwt from "jsonwebtoken"
 import * as emails from "../../utilities/email"
 import * as userSdk from "../users"
@@ -15,6 +20,10 @@ import * as userSdk from "../users"
 // LOGIN / LOGOUT
 
 export async function loginUser(user: User) {
+  if (user.status === UserStatus.INACTIVE) {
+    throw new HTTPError("Invalid credentials", 403)
+  }
+
   const sessionId = coreUtils.newid()
   const tenantId = tenancy.getTenantId()
   const sessionResult = await sessions.createASession(user._id!, {

@@ -34,6 +34,7 @@ import { cloneDeep } from "lodash"
 import { isExternalTable, isSQL } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { processTable } from "../../../sdk/workspace/tables/getters"
+import { assertTableId } from "../../../utilities/documentId"
 import { isRows, isSchema, validate as validateSchema } from "../../../utilities/schema"
 import { builderSocket } from "../../../websockets"
 import { publishWorkspaceInternal } from "../deploy"
@@ -104,6 +105,9 @@ export async function save(ctx: UserCtx<SaveTableRequest, SaveTableResponse>) {
   const renaming = ctx.request.body._rename
 
   const isCreate = !table._id
+  if (table._id) {
+    assertTableId(table._id)
+  }
 
   await guardTable(table, isCreate)
 
@@ -125,6 +129,7 @@ export async function save(ctx: UserCtx<SaveTableRequest, SaveTableResponse>) {
 
 export async function destroy(ctx: UserCtx<void, DeleteTableResponse>) {
   const tableId = ctx.params.tableId
+  assertTableId(tableId)
   const deletedTable = await external.destroy(ctx)
 
   ctx.table = deletedTable

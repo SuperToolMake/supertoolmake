@@ -8,6 +8,7 @@ import {
 } from "@supertoolmake/types"
 import { getRowParams, getTableParams, InternalTables } from "../../../db/utils"
 import { breakExternalTableId, isExternalTableID, isSQL } from "../../../integrations/utils"
+import { assertTableId } from "../../../utilities/documentId"
 import sdk from "../.."
 import datasources from "../datasources"
 
@@ -149,6 +150,7 @@ export async function getExternalTable(datasourceId: string, tableName: string):
 }
 
 export async function getTable(tableId: string): Promise<Table> {
+  assertTableId(tableId)
   const db = context.getWorkspaceDB()
   let output: Table
   if (tableId && isExternalTableID(tableId)) {
@@ -187,6 +189,9 @@ export async function getExternalTablesInDatasource(
 }
 
 export async function getTables(tableIds: string[]): Promise<Table[]> {
+  for (const tableId of tableIds) {
+    assertTableId(tableId)
+  }
   const externalTableIds = tableIds.filter((tableId) => isExternalTableID(tableId)),
     internalTableIds = tableIds.filter((tableId) => !isExternalTableID(tableId))
   let tables: Table[] = []
