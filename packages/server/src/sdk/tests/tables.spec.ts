@@ -28,8 +28,14 @@ describe("tables", () => {
 
     it("shouldn't fail when retrieving tables that don't exist", async () => {
       await config.doInContext(config.devWorkspaceId, async () => {
-        const tables = await sdk.tables.getTables(["unknown"])
+        const tables = await sdk.tables.getTables(["ta_unknown"])
         expect(tables.length).toBe(0)
+      })
+    })
+
+    it("should reject IDs from other document namespaces", async () => {
+      await config.doInContext(config.devWorkspaceId, async () => {
+        await expect(sdk.tables.getTables(["query_unknown"])).rejects.toThrow("Invalid table ID")
       })
     })
 
