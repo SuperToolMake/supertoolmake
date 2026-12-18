@@ -32,7 +32,7 @@ const fetchPermissions = async (id) => {
     let enriched = {
       permission: perm,
       value: info.permissionType === PermissionSource.INHERITED ? inheritedRoleId : info.role,
-      options: [...$roles],
+      options: [...$roles].filter((r) => !excludedRoles.includes(r._id)),
     }
     if (info.inheritablePermission) {
       enriched.options.unshift({

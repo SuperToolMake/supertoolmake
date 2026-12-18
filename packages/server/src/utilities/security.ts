@@ -25,6 +25,14 @@ export function getPermissionType(resourceId: string) {
 }
 
 /**
+ * Whether the resource is governed by table permissions - this covers internal
+ * tables, external (SQL) tables and their rows.
+ */
+export function isTableResource(resourceId: string) {
+  return getPermissionType(resourceId) === permissions.PermissionType.TABLE
+}
+
+/**
  *  works out the basic permissions based on builtin roles for a resource, using its ID
  */
 export function getBasePermissions(resourceId: string): Record<string, string> {

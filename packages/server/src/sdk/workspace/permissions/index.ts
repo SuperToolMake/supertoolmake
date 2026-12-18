@@ -1,8 +1,12 @@
 import { context, roles } from "@supertoolmake/backend-core"
 import { type Database, PermissionLevel, PermissionSource, type Role } from "@supertoolmake/types"
-import { getRoleParams, InternalTables } from "../../../db/utils"
+import { getRoleParams } from "../../../db/utils"
 import { removeFromArray } from "../../../utilities"
-import { CURRENTLY_SUPPORTED_LEVELS, getBasePermissions } from "../../../utilities/security"
+import {
+  CURRENTLY_SUPPORTED_LEVELS,
+  getBasePermissions,
+  isTableResource,
+} from "../../../utilities/security"
 
 type ResourcePermissions = Record<string, { role: string; type: PermissionSource }>
 
@@ -41,8 +45,12 @@ export async function getResourcePerms(resourceId: string): Promise<ResourcePerm
       Object.entries(perms).filter(([, v]) => v.role !== roles.BUILTIN_ROLE_IDS.PUBLIC)
     )
 
-  const isInternalTable = (Object.values(InternalTables) as string[]).includes(resourceId)
-  const mergeablePermissions = isInternalTable ? withoutPublic(permissions) : permissions
+  // public access never applies to tables - unauthenticated users cannot
+  // interact with tables directly, so any explicit public entry (including
+  // ones set before this was enforced) falls back to the base permissions
+  const mergeablePermissions = isTableResource(resourceId)
+    ? withoutPublic(permissions)
+    : permissions
 
   return { ...basePermissions, ...mergeablePermissions }
 }

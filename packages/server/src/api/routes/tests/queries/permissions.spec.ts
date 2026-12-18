@@ -1,4 +1,5 @@
-import { type Datasource, type Query, SourceName } from "@supertoolmake/types"
+import { roles } from "@supertoolmake/backend-core"
+import { type Datasource, PermissionLevel, type Query, SourceName } from "@supertoolmake/types"
 import type TestConfiguration from "../../../../tests/utilities/TestConfiguration"
 import * as setup from "../utilities"
 import { checkBuilderEndpoint } from "../utilities/TestFunctions"
@@ -27,6 +28,17 @@ describe("query permissions", () => {
       readable: true,
       queryVerb: "read",
     })
+  })
+
+  it("allows public access to be set on queries", async () => {
+    await config.api.permission.add(
+      {
+        roleId: roles.BUILTIN_ROLE_IDS.PUBLIC,
+        resourceId: query._id!,
+        level: PermissionLevel.READ,
+      },
+      { status: 200 }
+    )
   })
 
   it("delete should require builder", async () => {
