@@ -1,7 +1,7 @@
 import { auth, context, permissions, roles, users } from "@supertoolmake/backend-core"
 import { PermissionLevel, PermissionType, type UserCtx } from "@supertoolmake/types"
-import { InternalTables } from "../db/utils"
 import sdk from "../sdk"
+import { isTableResource } from "../utilities/security"
 import { builderMiddleware } from "./builder"
 import { paramResource } from "./resourceId"
 
@@ -117,14 +117,12 @@ const authorized =
       }
     }
 
-    // if the resource is public, proceed — but never for internal tables
-    const isInternalTable =
-      ctx.resourceId != null && (Object.values(InternalTables) as string[]).includes(ctx.resourceId)
-    if (
-      !isInternalTable &&
-      (resourceRoles.includes(roles.BUILTIN_ROLE_IDS.PUBLIC) ||
-        otherLevelRoles?.includes(roles.BUILTIN_ROLE_IDS.PUBLIC))
-    ) {
+    // the public role can grant access to non-table resources (e.g. queries),
+    // but never to tables - unauthenticated users cannot interact with tables
+    const isPublic =
+      resourceRoles.includes(roles.BUILTIN_ROLE_IDS.PUBLIC) ||
+      otherLevelRoles.includes(roles.BUILTIN_ROLE_IDS.PUBLIC)
+    if (isPublic && ctx.resourceId && !isTableResource(ctx.resourceId)) {
       return next()
     }
 

@@ -11,10 +11,13 @@ import type {
   ResourcePermissionInfo,
   UserCtx,
 } from "@supertoolmake/types"
-import { InternalTables } from "../../db/utils"
 import sdk from "../../sdk"
 import { PermissionUpdateType } from "../../sdk/workspace/permissions"
-import { CURRENTLY_SUPPORTED_LEVELS, getBasePermissions } from "../../utilities/security"
+import {
+  CURRENTLY_SUPPORTED_LEVELS,
+  getBasePermissions,
+  isTableResource,
+} from "../../utilities/security"
 
 const SUPPORTED_LEVELS = CURRENTLY_SUPPORTED_LEVELS
 
@@ -60,7 +63,7 @@ export async function getResourcePerms(ctx: UserCtx<void, GetResourcePermsRespon
   const resourceId = ctx.params.resourceId
   const resourcePermissions = await sdk.permissions.getResourcePerms(resourceId)
 
-  const isInternalTable = (Object.values(InternalTables) as string[]).includes(resourceId)
+  const isTable = isTableResource(resourceId)
 
   ctx.body = {
     permissions: Object.entries(resourcePermissions).reduce(
@@ -73,12 +76,17 @@ export async function getResourcePerms(ctx: UserCtx<void, GetResourcePermsRespon
       },
       {} as Record<string, ResourcePermissionInfo>
     ),
-    excludedRoles: isInternalTable ? [roles.BUILTIN_ROLE_IDS.PUBLIC] : undefined,
+    excludedRoles: isTable ? [roles.BUILTIN_ROLE_IDS.PUBLIC] : undefined,
   }
 }
 
 export async function addPermission(ctx: UserCtx<void, AddPermissionResponse>) {
   const params: AddPermissionRequest = ctx.params
+  const isPublicRole =
+    roles.getDBRoleID(params.roleId) === roles.getDBRoleID(roles.BUILTIN_ROLE_IDS.PUBLIC)
+  if (isPublicRole && isTableResource(params.resourceId)) {
+    ctx.throw(400, "Public access cannot be set on tables")
+  }
   await sdk.permissions.updatePermissionOnRole(params, PermissionUpdateType.ADD)
   ctx.body = { message: "Permission added." }
 }
