@@ -66,6 +66,9 @@ const getUploadMimeType = (file: unknown) => {
   return upload.mimetype || undefined
 }
 
+const PUBLIC_CLIENT_ASSETS = new Set(["manifest.json", "budibase-client.js"])
+const PUBLIC_CLIENT_CHUNK = /^chunks\/[a-zA-Z0-9_.-]+\.js$/
+
 export const uploadFile = async (ctx: Ctx<void, ProcessAttachmentResponse>) => {
   const file = ctx.request?.files?.file
   if (!file) {
@@ -271,7 +274,7 @@ export const serve3rdPartyFile = async (ctx: Ctx) => {
   const { file } = ctx.params
 
   const assetPath = objectStore.sanitizeKey(file)
-  if (assetPath === "attachments" || assetPath.startsWith("attachments/")) {
+  if ((!PUBLIC_CLIENT_ASSETS.has(file) && !PUBLIC_CLIENT_CHUNK.test(file)) || assetPath !== file) {
     ctx.throw(404)
   }
 

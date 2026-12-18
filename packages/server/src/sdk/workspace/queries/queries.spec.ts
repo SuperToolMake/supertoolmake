@@ -1,11 +1,17 @@
 import { BodyType } from "@supertoolmake/types"
-import { enrichContext } from "./queries"
+import { enrichContext, find } from "./queries"
 
 jest.mock("../../utils", () => ({
   getEnvironmentVariables: jest.fn(() => ({})),
 }))
 
 describe("queries SDK", () => {
+  describe("find", () => {
+    it("rejects a wrong-type ID before reading from the workspace database", async () => {
+      await expect(find("ta_not_a_query")).rejects.toThrow("Query not found")
+    })
+  })
+
   describe("enrichContext", () => {
     it.each(["delete", "row", "rows"])("escapes JSON parameters in %s", async (field) => {
       const injected = 'value","extra":"injected'

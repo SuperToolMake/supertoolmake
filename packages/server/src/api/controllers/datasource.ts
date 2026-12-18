@@ -8,6 +8,7 @@ import {
   type DatasourcePlus,
   type DatasourceRelationshipConfig,
   type DeleteDatasourceResponse,
+  DocumentType,
   type DynamicVariable,
   type FetchDatasourceInfoRequest,
   type FetchDatasourceInfoResponse,
@@ -30,6 +31,7 @@ import { getQueryParams } from "../../db/utils"
 import sdk from "../../sdk"
 import { processTable } from "../../sdk/workspace/tables/getters"
 import { invalidateCachedVariable } from "../../threads/utils"
+import { assertDocumentIdType } from "../../utilities/documentId"
 import { builderSocket } from "../../websockets"
 
 export async function fetch(ctx: UserCtx<void, FetchDatasourcesResponse>) {
@@ -172,6 +174,17 @@ async function invalidateVariables(existingDatasource: Datasource, updatedDataso
 export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasourceResponse>) {
   const db = context.getWorkspaceDB()
   const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  if (ctx.request.body._id) {
+    assertDocumentIdType(
+      ctx.request.body._id,
+      DocumentType.DATASOURCE,
+      DocumentType.DATASOURCE_PLUS
+    )
+    if (ctx.request.body._id !== datasourceId) {
+      ctx.throw(400, "Path and body ids do not match")
+    }
+  }
   const baseDatasource = await sdk.datasources.get(datasourceId)
   await invalidateVariables(baseDatasource, ctx.request.body)
 
@@ -218,6 +231,9 @@ export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasou
 
 export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourceResponse>) {
   const { datasource: datasourceData, fetchSchema, tablesFilter } = ctx.request.body
+  if (datasourceData._id) {
+    assertDocumentIdType(datasourceData._id, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  }
   const { datasource, errors } = await sdk.datasources.save(datasourceData, {
     fetchSchema,
     tablesFilter,
@@ -235,6 +251,7 @@ export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourc
 export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
   const db = context.getWorkspaceDB()
   const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
 
   // Delete all queries for the datasource
 
@@ -255,6 +272,8 @@ export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
 }
 
 export async function find(ctx: UserCtx<void, FindDatasourcesResponse>) {
-  const datasource = await sdk.datasources.get(ctx.params.datasourceId)
+  const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  const datasource = await sdk.datasources.get(datasourceId)
   ctx.body = await sdk.datasources.removeSecretSingle(datasource)
 }

@@ -1,5 +1,6 @@
 import { cache, sessions, utils } from "@supertoolmake/backend-core"
 import { generator } from "@supertoolmake/backend-core/tests"
+import { UserStatus } from "@supertoolmake/types"
 import { TestConfiguration } from "../../../tests"
 import { loginUser, resetUpdate } from "../auth"
 
@@ -86,6 +87,17 @@ describe("auth", () => {
 
         expect(await sessions.getSessionsForUser(user._id!)).toHaveLength(3)
       })
+    })
+  })
+
+  it("does not create a session for an inactive user", async () => {
+    await config.doInTenant(async () => {
+      const user = await config.createUser()
+      user.status = UserStatus.INACTIVE
+      const previousSessions = await sessions.getSessionsForUser(user._id!)
+
+      await expect(loginUser(user)).rejects.toThrow("Invalid credentials")
+      expect(await sessions.getSessionsForUser(user._id!)).toEqual(previousSessions)
     })
   })
 })

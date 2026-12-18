@@ -17,6 +17,7 @@ const MARKDOWN_TAGS = [
   "hr",
   "img",
   "li",
+  "mark",
   "ol",
   "p",
   "pre",
@@ -92,14 +93,8 @@ const MARKDOWN_STYLES = {
   ),
 }
 
-export const renderMarkdown = (markdown: string | undefined) => {
-  if (!markdown) {
-    return ""
-  }
-
-  const html = marked.parse(markdown, { async: false })
-
-  return sanitizeHtml(html, {
+export const sanitizeMarkdownHtml = (html: string) =>
+  sanitizeHtml(html, {
     allowedTags: MARKDOWN_TAGS,
     allowedAttributes: MARKDOWN_ATTRIBUTES,
     allowedStyles: MARKDOWN_STYLES,
@@ -109,4 +104,11 @@ export const renderMarkdown = (markdown: string | undefined) => {
     },
     allowProtocolRelative: false,
   })
+
+export const renderMarkdown = (markdown: string | undefined) => {
+  if (!markdown) {
+    return ""
+  }
+
+  return sanitizeMarkdownHtml(marked.parse(markdown, { async: false }))
 }

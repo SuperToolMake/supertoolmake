@@ -10,7 +10,9 @@ import type {
   UsageInScreensResponse,
   UserCtx,
 } from "@supertoolmake/types"
+import { DocumentType } from "@supertoolmake/types"
 import sdk from "../../sdk"
+import { assertDocumentIdType } from "../../utilities/documentId"
 import { builderSocket } from "../../websockets"
 
 export async function fetch(ctx: UserCtx<void, FetchScreenResponse>) {
@@ -25,6 +27,10 @@ export async function fetch(ctx: UserCtx<void, FetchScreenResponse>) {
 
 export async function save(ctx: UserCtx<SaveScreenRequest, SaveScreenResponse>) {
   const { navigationLinkLabel, ...screen } = ctx.request.body
+
+  if (screen._id) {
+    assertDocumentIdType(screen._id, DocumentType.SCREEN)
+  }
 
   if (!(await sdk.workspaceApps.get(screen.workspaceAppId))) {
     ctx.throw(400, "Workspace app id not valid")
@@ -64,6 +70,7 @@ export async function save(ctx: UserCtx<SaveScreenRequest, SaveScreenResponse>) 
 export async function destroy(ctx: UserCtx<void, DeleteScreenResponse>) {
   const db = context.getWorkspaceDB()
   const id = ctx.params.screenId
+  assertDocumentIdType(id, DocumentType.SCREEN)
   const screen = await db.get<Screen>(id)
 
   await db.remove(id, ctx.params.screenRev)

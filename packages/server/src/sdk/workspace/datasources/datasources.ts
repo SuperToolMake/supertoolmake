@@ -29,6 +29,7 @@ import {
   getTableParams,
 } from "../../../db/utils"
 import { getDefinition, getDefinitions, getIntegration } from "../../../integrations"
+import { assertDocumentIdType } from "../../../utilities/documentId"
 import sdk from "../../index"
 import { getEnvironmentVariables } from "../../utils"
 
@@ -149,6 +150,7 @@ export async function enrich(datasource: Datasource) {
 }
 
 export async function get(datasourceId: string, opts?: { enriched: boolean }): Promise<Datasource> {
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
   const appDb = context.getWorkspaceDB()
   let datasource = await appDb.get<Datasource>(datasourceId)
   datasource = addDatasourceFlags(datasource)
@@ -160,6 +162,7 @@ export async function get(datasourceId: string, opts?: { enriched: boolean }): P
 }
 
 export async function getWithEnvVars(datasourceId: string) {
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
   const appDb = context.getWorkspaceDB()
   const datasource = await appDb.get<Datasource>(datasourceId)
   return enrichDatasourceWithValues(datasource)

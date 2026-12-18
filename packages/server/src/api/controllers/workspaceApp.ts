@@ -10,8 +10,10 @@ import type {
   WorkspaceApp,
   WorkspaceAppResponse,
 } from "@supertoolmake/types"
+import { DocumentType } from "@supertoolmake/types"
 import { defaultAppNavigator } from "../../constants/definitions"
 import sdk from "../../sdk"
+import { assertDocumentIdType } from "../../utilities/documentId"
 
 function toWorkspaceAppResponse(workspaceApp: WorkspaceApp): WorkspaceAppResponse {
   return {
@@ -36,6 +38,7 @@ export async function fetch(ctx: Ctx<void, FetchWorkspaceAppResponse>) {
 
 export async function duplicate(ctx: Ctx<void, InsertWorkspaceAppResponse, { id: string }>) {
   const { id } = ctx.params
+  assertDocumentIdType(id, DocumentType.WORKSPACE_APP)
   const workspaceApp = await sdk.workspaceApps.get(id)
   if (!workspaceApp) {
     ctx.throw(404)
@@ -50,6 +53,7 @@ export async function duplicate(ctx: Ctx<void, InsertWorkspaceAppResponse, { id:
 
 export async function find(ctx: Ctx<void, FindWorkspaceAppResponse, { id: string }>) {
   const { id } = ctx.params
+  assertDocumentIdType(id, DocumentType.WORKSPACE_APP)
   const workspaceApp = await sdk.workspaceApps.get(id)
   if (!workspaceApp) {
     ctx.throw(404)
@@ -78,6 +82,8 @@ export async function create(ctx: Ctx<InsertWorkspaceAppRequest, InsertWorkspace
 export async function edit(ctx: Ctx<UpdateWorkspaceAppRequest, UpdateWorkspaceAppResponse>) {
   const { body } = ctx.request
 
+  assertDocumentIdType(body._id, DocumentType.WORKSPACE_APP)
+
   if (ctx.params.id !== body._id) {
     ctx.throw(400, "Path and body ids do not match")
   }
@@ -100,6 +106,7 @@ export async function edit(ctx: Ctx<UpdateWorkspaceAppRequest, UpdateWorkspaceAp
 export async function remove(ctx: Ctx<void, void>) {
   const { id, rev } = ctx.params
 
+  assertDocumentIdType(id, DocumentType.WORKSPACE_APP)
   await sdk.workspaceApps.remove(id, rev)
   ctx.status = 204
 }

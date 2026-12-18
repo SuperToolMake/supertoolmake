@@ -1,4 +1,5 @@
-import { context } from "@supertoolmake/backend-core"
+import { context, HTTPError } from "@supertoolmake/backend-core"
+import { isQueryId } from "@supertoolmake/shared-core"
 import { processJsonStringSync, processStringSync } from "@supertoolmake/string-templates"
 import type { JSONValue, Query, QuerySchema } from "@supertoolmake/types"
 import { BaseQueryVerbs } from "../../../constants"
@@ -141,6 +142,9 @@ function enrichQueries(input: any) {
 }
 
 export async function find(queryId: string) {
+  if (!isQueryId(queryId)) {
+    throw new HTTPError("Query not found", 404)
+  }
   const db = context.getWorkspaceDB()
   const workspaceId = context.getWorkspaceId()
   const query = enrichQueries(await db.get(queryId))
