@@ -59,7 +59,6 @@ export class ScreenStore extends BudiStore<ScreenState> {
     this.syncAppScreens = this.syncAppScreens.bind(this)
     this.validate = this.validate.bind(this)
     this.patch = this.patch.bind(this)
-    this.replace = this.replace.bind(this)
     this.saveScreen = this.saveScreen.bind(this)
     this.deleteScreen = this.deleteScreen.bind(this)
     this.updateSetting = this.updateSetting.bind(this)
@@ -314,43 +313,6 @@ export class ScreenStore extends BudiStore<ScreenState> {
       return
     }
     return await this.sequentialScreenPatch(patchFn, screenId)
-  }
-
-  /**
-   * Search the store by screen _id and replace the target with
-   * the screen supplied. If no screen is provided, the target has
-   * been removed by another user and will be filtered from the store.
-   * Used to marshal updates for the websocket
-   *
-   * @param {string} screenId the target screen id
-   * @param {Screen} screen the replacement screen
-   */
-  async replace(screenId: string, screen: Screen) {
-    if (!screenId) {
-      return
-    }
-    if (!screen) {
-      // Screen deletion
-      this.update((state) => ({
-        ...state,
-        screens: state.screens.filter((x) => x._id !== screenId),
-      }))
-    } else {
-      const index = get(this.store).screens.findIndex((x) => x._id === screen._id)
-      if (index === -1) {
-        // Screen addition
-        this.update((state) => ({
-          ...state,
-          screens: [...state.screens, screen],
-        }))
-      } else {
-        // Screen update
-        this.update((state) => {
-          state.screens[index] = screen
-          return state
-        })
-      }
-    }
   }
 
   /**

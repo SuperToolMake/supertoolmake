@@ -23,7 +23,6 @@ import * as Rows from "./rows"
 import * as Scroll from "./scroll"
 import * as Sort from "./sort"
 import * as UI from "./ui"
-import * as Users from "./users"
 import * as Validation from "./validation"
 import * as Viewport from "./viewport"
 
@@ -44,7 +43,6 @@ const DependencyOrderedStores = [
   Resize,
   Viewport,
   Reorder,
-  Users,
   Menu,
   Pagination,
   Clipboard,
@@ -101,7 +99,6 @@ export type Store = BaseStore &
   NonPlus.Store &
   Datasource.Store &
   Validation.Store &
-  Users.Store &
   Menu.Store &
   Filter.Store &
   UI.Store &

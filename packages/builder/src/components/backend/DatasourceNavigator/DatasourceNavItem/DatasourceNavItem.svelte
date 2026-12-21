@@ -6,7 +6,7 @@ import UpdateDatasourceModal from "@/components/backend/DatasourceNavigator/moda
 import DeleteDataConfirmModal from "@/components/backend/modals/DeleteDataConfirmationModal.svelte"
 import NavItem from "@/components/common/NavItem.svelte"
 import { BUDIBASE_INTERNAL_DB_ID } from "@/constants/backend"
-import { contextMenuStore, userSelectedResourceMap } from "@/stores/builder"
+import { contextMenuStore } from "@/stores/builder"
 import { helpers } from "@supertoolmake/shared-core"
 
 export let datasource
@@ -78,7 +78,6 @@ let addQueryItem = {
   withArrow={true}
   on:click
   on:iconClick
-  selectedBy={$userSelectedResourceMap[datasource._id]}
 >
   <div class="datasource-icon" slot="icon">
     <IntegrationIcon

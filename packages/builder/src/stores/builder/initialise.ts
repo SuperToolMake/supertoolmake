@@ -1,6 +1,5 @@
 import type { FetchAppPackageResponse } from "@supertoolmake/types"
 import type { AppMetaStore } from "./app"
-import { builderStore } from "./builder"
 import { componentStore } from "./components"
 import { datasources } from "./datasources"
 import { integrations } from "./integrations"
@@ -40,7 +39,6 @@ export const initialiseBuilder = async (pkg: FetchAppPackageResponse, appStore: 
     appStore.syncAppRoutes(),
     componentStore.refreshDefinitions(application?.appId),
   ])
-  builderStore.init(application)
   navigationStore.syncAppNavigation(application?.navigation)
   themeStore.syncAppTheme(application)
   snippets.syncMetadata(application)

@@ -19,7 +19,6 @@ const {
   dispatch,
   rows,
   columnRenderMap,
-  userCellMap,
   isSelectingCells,
   selectedCellMap,
   selectedCellCount,
@@ -57,7 +56,6 @@ $: needsButtonSpacer = hasButtons && $buttonColumnWidth > 0
       rowIdx={row.__idx}
       topRow={top}
       focused={$focusedCellId === cellId}
-      selectedUser={$userCellMap[cellId]}
       width={column.width}
       contentLines={$contentLines}
       hidden={!$columnRenderMap[column.name]}

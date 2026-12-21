@@ -7,12 +7,7 @@ import ScreenDetailsModal from "@/components/design/ScreenDetailsModal.svelte"
 import { capitalise } from "@/helpers"
 import { makeComponentUnique } from "@/helpers/components"
 import sanitizeUrl from "@/helpers/sanitizeUrl"
-import {
-  componentStore,
-  contextMenuStore,
-  screenStore,
-  userSelectedResourceMap,
-} from "@/stores/builder"
+import { componentStore, contextMenuStore, screenStore } from "@/stores/builder"
 import RoleIndicator from "./RoleIndicator.svelte"
 
 export let screen
@@ -110,7 +105,6 @@ $: noPaste = !$componentStore.componentToPaste
   on:click={() => screenStore.select(screen._id)}
   rightAlignIcon
   showTooltip
-  selectedBy={$userSelectedResourceMap[screen._id]}
 >
   <Icon
     on:click={e => openContextMenu(e, screen)}

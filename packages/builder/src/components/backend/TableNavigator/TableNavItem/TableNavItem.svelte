@@ -6,12 +6,7 @@ import NavItem from "@/components/common/NavItem.svelte"
 import { TableNames } from "@/constants"
 import { DB_TYPE_EXTERNAL } from "@/constants/backend"
 import FavouriteResourceButton from "@/routes/builder/_components/FavouriteResourceButton.svelte"
-import {
-  contextMenuStore,
-  tables as tablesStore,
-  userSelectedResourceMap,
-  workspaceFavouriteStore,
-} from "@/stores/builder"
+import { contextMenuStore, tables as tablesStore, workspaceFavouriteStore } from "@/stores/builder"
 import DeleteConfirmationModal from "../../modals/DeleteDataConfirmationModal.svelte"
 import EditModal from "./EditModal.svelte"
 
@@ -83,7 +78,6 @@ $: favourite = table?._id ? $favourites[table?._id] : undefined
   hovering={table._id === $contextMenuStore.id}
   selected={$isActive("./table/[tableId]") &&
     $tablesStore.selected?._id === table._id}
-  selectedBy={$userSelectedResourceMap[table._id]}
   on:click
 >
   <div class="buttons">

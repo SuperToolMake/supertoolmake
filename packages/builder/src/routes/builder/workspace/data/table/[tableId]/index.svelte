@@ -290,7 +290,6 @@ onDestroy(() => {
           (!isUsersTable || !$appStore.features.disableUserMetadata)}
         canSaveSchema={!isProductionMode}
         schemaOverrides={isUsersTable ? userSchemaOverrides : null}
-        showAvatars={false}
         buttonsCollapsed
         canHideColumns={false}
         externalClipboard={externalClipboardData}

@@ -8,7 +8,6 @@ let userClient: Client,
   cacheClient: Client,
   writethroughClient: Client,
   lockClient: Client,
-  socketClient: Client,
   inviteListClient: Client,
   passwordResetClient: Client,
   docWritethroughClient: Client
@@ -25,7 +24,6 @@ export async function init() {
   writethroughClient = await Client.init(utils.Databases.WRITE_THROUGH)
   inviteListClient = await Client.init(utils.Databases.INVITATIONS_LIST)
   passwordResetClient = await Client.init(utils.Databases.PW_RESETS)
-  socketClient = await Client.init(utils.Databases.SOCKET_IO, utils.SelectableDatabase.SOCKET_IO)
   docWritethroughClient = await Client.init(utils.Databases.DOC_WRITE_THROUGH)
 }
 
@@ -38,7 +36,6 @@ export async function shutdown() {
   await lockClient?.finish()
   await inviteListClient?.finish()
   await passwordResetClient?.finish()
-  await socketClient?.finish()
   await docWritethroughClient?.finish()
 }
 
@@ -86,13 +83,6 @@ export async function getLockClient() {
     await init()
   }
   return lockClient
-}
-
-export async function getSocketClient() {
-  if (!socketClient) {
-    await init()
-  }
-  return socketClient
 }
 
 export async function getInviteListClient() {

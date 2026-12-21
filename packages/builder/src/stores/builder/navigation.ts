@@ -1,5 +1,5 @@
 import { notifications } from "@supertoolmake/bbui"
-import type { AppNavigation, AppNavigationLink, UIObject } from "@supertoolmake/types"
+import type { AppNavigation, AppNavigationLink } from "@supertoolmake/types"
 import { derived, get, type Writable } from "svelte/store"
 import { API } from "@/api"
 import { DerivedBudiStore } from "../BudiStore"
@@ -106,11 +106,6 @@ export class NavigationStore extends DerivedBudiStore<{}, DerivedAppNavigationSt
       ...navigation,
       links,
     })
-  }
-
-  syncMetadata(metadata: UIObject) {
-    const { navigation } = metadata
-    this.syncAppNavigation(navigation)
   }
 
   async refresh() {

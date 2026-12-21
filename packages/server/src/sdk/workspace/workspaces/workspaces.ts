@@ -3,7 +3,6 @@ import type { ContextUser, User, Workspace } from "@supertoolmake/types"
 import { WorkspaceStatus } from "../../../db/utils"
 import { getLocksById } from "../../../utilities/redis"
 import sdk from "../.."
-import { enrichApps } from "../../users/sessions"
 
 export function filterAppList(user: User, apps: Workspace[]) {
   let appList: string[] = []
@@ -49,10 +48,7 @@ export async function fetch(status: WorkspaceStatus, user: ContextUser) {
     }
   }
 
-  // Enrich apps with all builder user sessions
-  const enrichedWorkspaces = await enrichApps(workspaces)
-
-  return await enrichedWorkspaces
+  return await workspaces
 }
 
 export async function enrichWithDefaultWorkspaceAppUrl(apps: Workspace[]) {

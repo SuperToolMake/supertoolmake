@@ -7,12 +7,7 @@ import NavItem from "@/components/common/NavItem.svelte"
 import { IntegrationTypes } from "@/constants/backend"
 import { customQueryIconColor, customQueryIconText, customQueryText } from "@/helpers/data/utils"
 import FavouriteResourceButton from "@/routes/builder/_components/FavouriteResourceButton.svelte"
-import {
-  contextMenuStore,
-  queries,
-  userSelectedResourceMap,
-  workspaceFavouriteStore,
-} from "@/stores/builder"
+import { contextMenuStore, queries, workspaceFavouriteStore } from "@/stores/builder"
 import EditQueryModal from "./EditQueryModal.svelte"
 
 $gotoStore
@@ -103,7 +98,6 @@ $: goto = $gotoStore
     $queries.selectedQueryId === query._id}
   hovering={query._id === $contextMenuStore.id}
   on:click={() => goto("./query/[queryId]", { queryId: query._id })}
-  selectedBy={$userSelectedResourceMap[query._id]}
 >
   <div class="buttons">
     <FavouriteResourceButton

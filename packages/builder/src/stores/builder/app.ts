@@ -165,17 +165,6 @@ export class AppMetaStore extends BudiStore<AppMetaState> {
     this.syncApp(app)
   }
 
-  // Returned from socket
-  syncMetadata(metadata: { name: string; url: string; icon?: WorkspaceIcon }) {
-    const { name, url, icon } = metadata
-    this.update((state) => ({
-      ...state,
-      name,
-      url,
-      icon,
-    }))
-  }
-
   async refresh() {
     const { appId } = get(this.store)
     const appPackage = await API.fetchAppPackage(appId)

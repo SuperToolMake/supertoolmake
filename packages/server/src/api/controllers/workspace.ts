@@ -67,7 +67,6 @@ import {
 } from "../../utilities/fileSystem"
 import { getGlobalUser } from "../../utilities/global"
 import { doesUserHaveLock } from "../../utilities/redis"
-import { builderSocket } from "../../websockets"
 
 const DEFAULT_WORKSPACE_NAME = "Workspace"
 
@@ -621,17 +620,6 @@ export async function update(ctx: UserCtx<UpdateWorkspaceRequest, UpdateWorkspac
 
   const app = await updateWorkspacePackage(ctx.request.body, ctx.params.appId)
   ctx.body = app
-  builderSocket?.emitAppMetadataUpdate(ctx, {
-    theme: app.theme,
-    customTheme: app.customTheme,
-    navigation: app.navigation,
-    name: app.name,
-    url: app.url,
-    icon: app.icon,
-    automations: {
-      chainAutomations: app.automations?.chainAutomations,
-    },
-  })
 }
 
 export async function updateClient(ctx: UserCtx<void, UpdateAppClientResponse>) {
@@ -718,7 +706,6 @@ export async function unpublish(ctx: UserCtx<void, UnpublishWorkspaceResponse>) 
     return ctx.throw(400, "Workspace has not been published.")
   }
   await unpublishWorkspace()
-  builderSocket?.emitAppUnpublish(ctx)
   ctx.body = { message: "Workspace unpublished." }
 }
 

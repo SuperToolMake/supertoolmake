@@ -1,4 +1,3 @@
-import { Helpers } from "@supertoolmake/bbui"
 import { Header } from "@supertoolmake/shared-core"
 import { ApiVersion } from "../constants"
 import { buildAppEndpoints } from "./app"
@@ -39,14 +38,6 @@ import { buildWorkspaceAppEndpoints } from "./workspaceApps"
 import { buildWorkspaceFavouriteEndpoints } from "./workspaceFavourites"
 
 export type { APIClient } from "./types"
-
-/**
- * Random identifier to uniquely identify a session in a tab. This is
- * used to determine the originator of calls to the API, which is in
- * turn used to determine who caused a websocket message to be sent, so
- * that we can ignore events caused by ourselves.
- */
-export const APISessionID = Helpers.uuid()
 
 /**
  * Constructs an API client with the provided configuration.
@@ -122,7 +113,6 @@ export const createAPIClient = (config: APIClientConfig = {}): APIClient => {
 
     // Build headers
     const headers: Headers = { Accept: "application/json" }
-    headers[Header.SESSION_ID] = APISessionID
     if (!external) {
       headers[Header.API_VER] = ApiVersion
     }

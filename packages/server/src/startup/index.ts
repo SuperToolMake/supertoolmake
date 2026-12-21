@@ -17,7 +17,6 @@ import sdk from "../sdk"
 import * as fileSystem from "../utilities/fileSystem"
 import * as redis from "../utilities/redis"
 import { generateApiKey, getChecklist } from "../utilities/workerRequests"
-import { initialise as initialiseWebsockets } from "../websockets"
 
 export type State = "uninitialised" | "starting" | "ready"
 let STATE: State = "uninitialised"
@@ -58,11 +57,6 @@ export async function startup(opts: { app?: Koa; server?: Server; force?: boolea
 
   console.log("Initialising writethrough cache")
   cache.docWritethrough.init()
-
-  if (app && server) {
-    console.log("Initialising websockets")
-    initialiseWebsockets(app, server)
-  }
 
   // check for version updates
   console.log("Checking for version updates")

@@ -26,13 +26,10 @@ import {
   type VerifyDatasourceRequest,
   type VerifyDatasourceResponse,
 } from "@supertoolmake/types"
-import { isEqual } from "lodash"
 import { getQueryParams } from "../../db/utils"
 import sdk from "../../sdk"
-import { processTable } from "../../sdk/workspace/tables/getters"
 import { invalidateCachedVariable } from "../../threads/utils"
 import { assertDocumentIdType } from "../../utilities/documentId"
-import { builderSocket } from "../../websockets"
 
 export async function fetch(ctx: UserCtx<void, FetchDatasourcesResponse>) {
   ctx.body = await sdk.datasources.fetch()
@@ -216,17 +213,6 @@ export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasou
       sdk.datasources.addDatasourceFlags(datasource)
     ),
   }
-  builderSocket?.emitDatasourceUpdate(ctx, datasource)
-  // send table updates if they have occurred
-  if (datasource.entities) {
-    for (let table of Object.values(datasource.entities)) {
-      const oldTable = baseDatasource.entities?.[table.name]
-      if (!(oldTable && isEqual(oldTable, table))) {
-        table = await processTable(table)
-        builderSocket?.emitTableUpdate(ctx, table, { includeOriginator: true })
-      }
-    }
-  }
 }
 
 export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourceResponse>) {
@@ -245,7 +231,6 @@ export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourc
     ),
     errors,
   }
-  builderSocket?.emitDatasourceUpdate(ctx, datasource)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
@@ -268,7 +253,6 @@ export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
   await db.remove(datasourceId, ctx.params.revId)
 
   ctx.body = { message: `Datasource deleted.` }
-  builderSocket?.emitDatasourceDeletion(ctx, datasourceId)
 }
 
 export async function find(ctx: UserCtx<void, FindDatasourcesResponse>) {

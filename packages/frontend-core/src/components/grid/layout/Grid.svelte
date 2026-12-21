@@ -1,6 +1,6 @@
 <script lang="ts">
 import { clickOutside, ProgressCircle } from "@supertoolmake/bbui"
-import { onMount, setContext } from "svelte"
+import { setContext } from "svelte"
 import { derived, writable } from "svelte/store"
 import { fade } from "svelte/transition"
 import { type APIClient, createAPIClient } from "../../../api"
@@ -10,7 +10,6 @@ import BulkDuplicationHandler from "../controls/BulkDuplicationHandler.svelte"
 import ClipboardHandler from "../controls/ClipboardHandler.svelte"
 import * as Constants from "../lib/constants"
 import { createEventManagers } from "../lib/events"
-import { createGridWebsocket } from "../lib/websocket"
 import KeyboardManager from "../overlays/KeyboardManager.svelte"
 import MenuOverlay from "../overlays/MenuOverlay.svelte"
 import PopoverOverlay from "../overlays/PopoverOverlay.svelte"
@@ -22,7 +21,6 @@ import GridBody from "./GridBody.svelte"
 import HeaderRow from "./HeaderRow.svelte"
 import NewRow from "./NewRow.svelte"
 import StickyColumn from "./StickyColumn.svelte"
-import UserAvatars from "./UserAvatars.svelte"
 
 type SchemaOverride = {
   displayName?: string
@@ -43,8 +41,6 @@ export let canEditColumns = true
 export let canSaveSchema = true
 export let stripeRows = false
 export let quiet = false
-export let collaboration = true
-export let showAvatars = true
 export let initialFilter = null
 export let initialSortColumn = null
 export let initialSortOrder = null
@@ -104,8 +100,6 @@ $: props.set({
   canSaveSchema,
   stripeRows,
   quiet,
-  collaboration,
-  showAvatars,
   initialFilter,
   initialSortColumn,
   initialSortOrder,
@@ -136,13 +130,6 @@ context = { ...context, minHeight }
 
 // Set context for children to consume
 setContext("grid", context)
-
-// Initialise websocket for multi-user
-onMount(() => {
-  if (collaboration) {
-    return createGridWebsocket(context)
-  }
-})
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -164,9 +151,6 @@ onMount(() => {
       </div>
       <div class="controls-right">
         <slot name="controls-right" />
-        {#if showAvatars}
-          <UserAvatars />
-        {/if}
       </div>
     </div>
   {/if}

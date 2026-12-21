@@ -1,7 +1,6 @@
 import {
   type BulkImportRequest,
   type BulkImportResponse,
-  type Datasource,
   Operation,
   type RenameColumn,
   type SaveTableRequest,
@@ -15,7 +14,6 @@ import { breakExternalTableId } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { inputProcessing } from "../../../utilities/rowProcessor"
 import { isRows, isSchema, parse } from "../../../utilities/schema"
-import { builderSocket } from "../../../websockets"
 import { handleRequest } from "../row/external"
 
 function getDatasourceId(table: Table) {
@@ -29,15 +27,6 @@ function getDatasourceId(table: Table) {
     throw new Error("No table ID supplied")
   }
   return breakExternalTableId(table._id).datasourceId
-}
-
-async function emitDatasourceUpdate(ctx: UserCtx, datasource: Datasource) {
-  try {
-    const redactedDatasource = await sdk.datasources.removeSecretSingle(datasource)
-    builderSocket?.emitDatasourceUpdate(ctx, redactedDatasource)
-  } catch (err) {
-    console.error("Failed to broadcast external datasource update", err)
-  }
 }
 
 export async function updateTable(
@@ -54,11 +43,10 @@ export async function updateTable(
     inputs.created = true
   }
   try {
-    const { datasource, oldTable, table } = await sdk.tables.external.save(datasourceId!, inputs, {
+    const { oldTable, table } = await sdk.tables.external.save(datasourceId!, inputs, {
       tableId,
       renaming,
     })
-    await emitDatasourceUpdate(ctx, datasource)
     return { table, oldTable }
   } catch (err: any) {
     if (err instanceof Error) {
@@ -73,8 +61,7 @@ export async function destroy(ctx: UserCtx) {
   const tableToDelete: TableRequest = await sdk.tables.getTable(ctx.params.tableId)
   const datasourceId = getDatasourceId(tableToDelete)
   try {
-    const { datasource, table } = await sdk.tables.external.destroy(datasourceId!, tableToDelete)
-    await emitDatasourceUpdate(ctx, datasource)
+    const { table } = await sdk.tables.external.destroy(datasourceId!, tableToDelete)
     return table
   } catch (err: any) {
     if (err instanceof Error) {

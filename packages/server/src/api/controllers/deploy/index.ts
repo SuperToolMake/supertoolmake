@@ -13,7 +13,6 @@ import {
 } from "@supertoolmake/types"
 import { DocumentType } from "../../../db/utils"
 import sdk from "../../../sdk"
-import { builderSocket } from "../../../websockets"
 import Deployment from "./Deployment"
 
 // the max time we can wait for an invalidation to complete before considering it failed
@@ -193,7 +192,6 @@ export const publishWorkspaceInternal = async (ctx: PublishContext) => {
   await storeDeploymentHistory(deployment)
 
   ctx.body = deployment
-  builderSocket?.emitAppPublish(ctx)
   return deployment
 }
 

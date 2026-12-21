@@ -1,13 +1,10 @@
 <script lang="ts">
 import { params } from "@roxi/routify"
 import { onMount } from "svelte"
-import { builderStore, tables } from "@/stores/builder"
+import { tables } from "@/stores/builder"
 import NavBar from "./_components/NavBar.svelte"
 
 const validate = (id: string) => $tables.list?.some((table) => table._id === id)
-
-$: tableId = $tables.selectedTableId
-$: builderStore.selectResource(tableId!)
 
 onMount(() => {
   const tableId = $params.tableId

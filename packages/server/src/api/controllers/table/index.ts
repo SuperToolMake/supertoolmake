@@ -30,13 +30,11 @@ import {
   type ValidateTableImportRequest,
   type ValidateTableImportResponse,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash"
 import { isExternalTable, isSQL } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { processTable } from "../../../sdk/workspace/tables/getters"
 import { assertTableId } from "../../../utilities/documentId"
 import { isRows, isSchema, validate as validateSchema } from "../../../utilities/schema"
-import { builderSocket } from "../../../websockets"
 import { publishWorkspaceInternal } from "../deploy"
 import * as external from "./external"
 
@@ -124,7 +122,6 @@ export async function save(ctx: UserCtx<SaveTableRequest, SaveTableResponse>) {
   ctx.message = `Table ${table.name} saved successfully.`
 
   ctx.body = savedTable
-  builderSocket?.emitTableUpdate(ctx, cloneDeep(savedTable))
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteTableResponse>) {
@@ -134,7 +131,6 @@ export async function destroy(ctx: UserCtx<void, DeleteTableResponse>) {
 
   ctx.table = deletedTable
   ctx.body = { message: `Table ${tableId} deleted.` }
-  builderSocket?.emitTableDeletion(ctx, deletedTable)
 }
 
 export async function bulkImport(ctx: UserCtx<BulkImportRequest, BulkImportResponse>) {
@@ -204,13 +200,7 @@ export async function migrate(ctx: UserCtx<MigrateTableRequest, MigrateTableResp
   const { oldColumn, newColumn } = ctx.request.body
   const tableId = ctx.params.tableId as string
   const table = await sdk.tables.getTable(tableId)
-  const result = await sdk.tables.migrate(table, oldColumn, newColumn)
-
-  for (const table of result.tablesUpdated) {
-    builderSocket?.emitTableUpdate(ctx, table, {
-      includeOriginator: true,
-    })
-  }
+  await sdk.tables.migrate(table, oldColumn, newColumn)
 
   ctx.body = { message: `Column ${oldColumn} migrated.` }
 }
@@ -227,9 +217,6 @@ export async function duplicate(ctx: UserCtx<void, SaveTableResponse>) {
 
   ctx.message = `Table ${table.name} duplicated successfully.`
   ctx.body = duplicatedTable
-
-  const processedTable = await processTable(duplicatedTable)
-  builderSocket?.emitTableUpdate(ctx, cloneDeep(processedTable))
 }
 
 export async function publish(ctx: UserCtx<PublishTableRequest, PublishTableResponse>) {

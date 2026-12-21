@@ -23,7 +23,6 @@ export let rowSelected
 export let rowIdx
 export let topRow = false
 export let focused
-export let selectedUser
 export let column
 export let row
 export let cellId
@@ -124,7 +123,6 @@ $: stopSelectionCallback = isSelectingCells ? stopSelection : null
   {rowIdx}
   {topRow}
   {focused}
-  {selectedUser}
   {readonly}
   {hidden}
   selected={rowSelected || cellSelected}

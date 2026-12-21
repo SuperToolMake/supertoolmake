@@ -16,7 +16,6 @@ import {
 } from "@supertoolmake/types"
 import { getUserMetadataParams, InternalTables } from "../../db/utils"
 import sdk from "../../sdk"
-import { builderSocket } from "../../websockets"
 
 const UpdateRolesOptions = {
   CREATED: "created",
@@ -177,7 +176,6 @@ export async function save(ctx: UserCtx<SaveRoleRequest, SaveRoleResponse>) {
       },
     })
   }
-  builderSocket?.emitRoleUpdate(ctx, role)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteRoleResponse>) {
@@ -210,7 +208,6 @@ export async function destroy(ctx: UserCtx<void, DeleteRoleResponse>) {
   await removeRoleFromOthers(roleId)
 
   ctx.body = { message: `Role ${ctx.params.roleId} deleted successfully` }
-  builderSocket?.emitRoleDeletion(ctx, role)
 }
 
 export async function accessible(ctx: UserCtx<void, AccessibleRolesResponse>) {

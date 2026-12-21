@@ -29,7 +29,6 @@ import {
 import { isExternalTableID } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { apiFileReturn } from "../../../utilities/fileSystem"
-import { gridSocket } from "../../../websockets"
 import { fixRow } from "../public/rows"
 import { addRev } from "../public/utils"
 import type { Format } from "../table/exporters"
@@ -62,7 +61,6 @@ export async function patch(ctx: UserCtx<PatchRowRequest, PatchRowResponse>): Pr
 
     ctx.message = `${table.name} updated successfully.`
     ctx.body = row
-    gridSocket?.emitRowUpdate(ctx, row)
   } catch (err: any) {
     ctx.throw(400, err)
   }
@@ -92,7 +90,6 @@ export const save = async (ctx: UserCtx<SaveRowRequest, SaveRowResponse>) => {
 
   ctx.message = `${table.name} saved successfully`
   ctx.body = row
-  gridSocket?.emitRowUpdate(ctx, row)
 }
 
 export async function fetch(ctx: UserCtx<void, FetchRowsResponse>) {
@@ -143,17 +140,12 @@ async function deleteRows(ctx: UserCtx<DeleteRowRequest>) {
 
   const { rows } = await pickApi().bulkDestroy(ctx)
 
-  for (const row of rows) {
-    gridSocket?.emitRowDeletion(ctx, row)
-  }
   return rows
 }
 
 async function deleteRow(ctx: UserCtx<DeleteRowRequest>) {
   const api = pickApi()
   const resp = await api.destroy(ctx)
-
-  gridSocket?.emitRowDeletion(ctx, resp.row)
 
   return resp
 }

@@ -13,7 +13,6 @@ import type {
 import { DocumentType } from "@supertoolmake/types"
 import sdk from "../../sdk"
 import { assertDocumentIdType } from "../../utilities/documentId"
-import { builderSocket } from "../../websockets"
 
 export async function fetch(ctx: UserCtx<void, FetchScreenResponse>) {
   const screens = await sdk.screens.fetch()
@@ -53,18 +52,12 @@ export async function save(ctx: UserCtx<SaveScreenRequest, SaveScreenResponse>) 
       roleId: screen.routing.roleId,
       workspaceAppId: screen.workspaceAppId,
     })
-
-    const workspaceApp = await sdk.workspaceApps.get(screen.workspaceAppId)
-    if (workspaceApp) {
-      builderSocket?.emitWorkspaceAppUpdate(ctx, workspaceApp)
-    }
   }
 
   ctx.message = `Screen ${screen.name} saved.`
   ctx.body = {
     ...savedScreen,
   }
-  builderSocket?.emitScreenUpdate(ctx, savedScreen)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteScreenResponse>) {
@@ -78,12 +71,6 @@ export async function destroy(ctx: UserCtx<void, DeleteScreenResponse>) {
   await sdk.navigation.deleteLink(screen.routing.route, screen.workspaceAppId)
   ctx.body = {
     message: "Screen deleted successfully",
-  }
-  builderSocket?.emitScreenDeletion(ctx, id)
-
-  const workspaceApp = await sdk.workspaceApps.get(screen.workspaceAppId)
-  if (workspaceApp) {
-    builderSocket?.emitWorkspaceAppUpdate(ctx, workspaceApp)
   }
 }
 

@@ -3,7 +3,6 @@ export let focused = false
 export let selected = false
 export let highlighted = false
 export let width = ""
-export let selectedUser = null
 export let error = null
 export let rowIdx
 export let topRow = false
@@ -13,15 +12,12 @@ export let readonly = false
 export let hidden = false
 export let metadata = null
 
-const getStyle = (width, selectedUser, metadata) => {
+const getStyle = (width, metadata) => {
   let style
   if (width === "auto" || width === "100%") {
     style = `width: ${width};`
   } else {
     style = `flex: 0 0 ${width}px;`
-  }
-  if (selectedUser) {
-    style += `--user-color :${selectedUser.color};`
   }
   if (metadata?.backgroundColor) {
     style += `--cell-background: ${metadata.backgroundColor};`
@@ -32,7 +28,7 @@ const getStyle = (width, selectedUser, metadata) => {
   return style
 }
 
-$: style = getStyle(width, selectedUser, metadata)
+$: style = getStyle(width, metadata)
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -47,7 +43,6 @@ $: style = getStyle(width, selectedUser, metadata)
   class:readonly
   class:hidden
   class:default-height={defaultHeight}
-  class:selected-other={selectedUser != null}
   class:alt={rowIdx % 2 === 1}
   class:top={topRow}
   on:focus
@@ -67,11 +62,6 @@ $: style = getStyle(width, selectedUser, metadata)
     </div>
   {/if}
   <slot />
-  {#if selectedUser && !focused}
-    <div class="label">
-      {selectedUser.label}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -107,8 +97,7 @@ $: style = getStyle(width, selectedUser, metadata)
 
   /* Cell border */
   .cell.focused::after,
-  .cell.error::after,
-  .cell.selected-other:not(.focused)::after {
+  .cell.error::after {
     content: " ";
     position: absolute;
     top: 0;
@@ -143,19 +132,12 @@ $: style = getStyle(width, selectedUser, metadata)
   .cell.top.error::after {
     border-radius: 2px 2px 2px 0;
   }
-  .cell.selected-other:not(.focused)::after {
-    border-radius: 2px;
-  }
 
   /* Cell z-index */
-  .cell.error,
-  .cell.selected-other:not(.focused) {
+  .cell.error {
     z-index: 1;
   }
   .cell.focused {
-    z-index: 2;
-  }
-  .cell.selected-other:hover {
     z-index: 2;
   }
   .cell:not(.focused) {
@@ -167,9 +149,6 @@ $: style = getStyle(width, selectedUser, metadata)
   }
 
   /* Cell color overrides */
-  .cell.selected-other {
-    --cell-color: var(--user-color);
-  }
   .cell.focused {
     --cell-color: var(--accent-color);
   }
@@ -210,11 +189,5 @@ $: style = getStyle(width, selectedUser, metadata)
   }
   .error .label {
     background: var(--spectrum-global-color-red-500);
-  }
-  .selected-other:not(.error) .label {
-    display: none;
-  }
-  .selected-other:not(.error):hover .label {
-    display: block;
   }
 </style>

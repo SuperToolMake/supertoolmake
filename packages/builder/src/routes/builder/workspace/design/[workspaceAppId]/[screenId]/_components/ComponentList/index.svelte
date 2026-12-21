@@ -8,7 +8,6 @@ import {
   componentStore,
   componentTreeNodesStore,
   componentTreeSearchStore,
-  userSelectedResourceMap,
   hoverStore,
   contextMenuStore,
 } from "@/stores/builder"
@@ -152,9 +151,6 @@ const openScreenContextMenu = (e: MouseEvent, showCopy: boolean | Component | un
             on:mouseenter={() => hover(screenComponentId)}
             on:mouseleave={() => hover(null)}
             id="component-screen"
-            selectedBy={searchOpen
-              ? null
-              : $userSelectedResourceMap[screenComponentId]}
           >
             <svelte:fragment slot="text">
               {#if searchOpen}
@@ -221,7 +217,6 @@ const openScreenContextMenu = (e: MouseEvent, showCopy: boolean | Component | un
             on:mouseenter={() => hover(navComponentId)}
             on:mouseleave={() => hover(null)}
             id="component-nav"
-            selectedBy={$userSelectedResourceMap[navComponentId]}
           />
         </li>
         <li on:contextmenu|stopPropagation>

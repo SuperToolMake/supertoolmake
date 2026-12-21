@@ -27,7 +27,6 @@ import {
   routeStore,
   stateStore,
 } from "@/stores"
-import { initWebsocket } from "@/websocket"
 import type Block from "./components/Block.svelte"
 import type BlockComponent from "./components/BlockComponent.svelte"
 import ClientApp from "./components/ClientApp.svelte"
@@ -186,9 +185,6 @@ const loadBudibase = async () => {
       routeStore.actions.setTestUrlParams(route, testValue)
     }
   }
-  // Initialise websocket
-  initWebsocket()
-
   // Create app if one hasn't been created yet
   if (!app) {
     app = mount(ClientApp, {

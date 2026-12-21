@@ -1,28 +1,6 @@
-import { BuilderSocketEvent } from "@supertoolmake/shared-core"
-import type { Workspace } from "@supertoolmake/types"
 import { get } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { BuilderStore, INITIAL_BUILDER_STATE } from "@/stores/builder/builder"
-import { createBuilderWebsocket } from "../websocket.js"
-
-vi.mock("../websocket.js")
-
-vi.mock("@/stores/builder", async () => {
-  const workspaceAppStore = {}
-
-  return {
-    workspaceAppStore,
-  }
-})
-
-const mockedCreateBuilderWebsocket = vi.mocked(createBuilderWebsocket)
-
-const createMockWebsocket = () => ({
-  emit: vi.fn(),
-  disconnect: vi.fn(),
-})
-
-const buildWorkspace = (appId?: string): Workspace => ({ appId }) as Workspace
 
 describe("Builder store", () => {
   let builderStore: BuilderStore
@@ -38,55 +16,14 @@ describe("Builder store", () => {
     expect(getStore()).toStrictEqual(INITIAL_BUILDER_STATE)
   })
 
-  it("Initialise the builder and create a websocket if it hasnt already", () => {
-    const websocket = createMockWebsocket()
-    mockedCreateBuilderWebsocket.mockImplementation(
-      () => websocket as unknown as ReturnType<typeof createBuilderWebsocket>
-    )
-
-    builderStore.init(buildWorkspace("1234"))
-    expect(mockedCreateBuilderWebsocket).toBeCalledWith("1234")
-    expect(builderStore.websocket).toBeDefined()
-  })
-
-  it("Ignore initialisation if an appId is not provided", () => {
-    builderStore.init(buildWorkspace())
-    expect(mockedCreateBuilderWebsocket).not.toBeCalled()
-    expect(builderStore.websocket).not.toBeDefined()
-  })
-
-  it("Reset the app metadata to default values. Disconnect the websocket", () => {
-    const websocket = createMockWebsocket()
-    mockedCreateBuilderWebsocket.mockImplementation(
-      () => websocket as unknown as ReturnType<typeof createBuilderWebsocket>
-    )
-
-    builderStore.init(buildWorkspace("1234"))
-
+  it("Reset the app metadata to default values", () => {
     builderStore.update((state) => ({
       ...state,
       propertyFocus: "testing",
     }))
 
     builderStore.reset()
-    expect(websocket.disconnect).toBeCalledTimes(1)
     expect(getStore()).toStrictEqual(INITIAL_BUILDER_STATE)
-    expect(builderStore.websocket).toBeUndefined()
-  })
-
-  it("Attempt to emit a resource select event to the websocket on select", () => {
-    const websocket = createMockWebsocket()
-    mockedCreateBuilderWebsocket.mockImplementation(
-      () => websocket as unknown as ReturnType<typeof createBuilderWebsocket>
-    )
-
-    builderStore.init(buildWorkspace("1234"))
-
-    builderStore.selectResource("tester")
-
-    expect(websocket.emit).toHaveBeenCalledWith(BuilderSocketEvent.SelectResource, {
-      resourceId: "tester",
-    })
   })
 
   it("Sync a highlighted setting key to state. Default to info type", () => {

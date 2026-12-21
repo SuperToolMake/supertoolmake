@@ -2,7 +2,7 @@
 import { goto, params } from "@roxi/routify"
 import { onMount } from "svelte"
 import { findComponent } from "@/helpers/components"
-import { builderStore, componentStore, screenStore, selectedScreen } from "@/stores/builder"
+import { componentStore, screenStore, selectedScreen } from "@/stores/builder"
 import ComponentSettingsPanel from "./_components/Component/ComponentSettingsPanel.svelte"
 import NavigationPanel from "./_components/Navigation/index.svelte"
 import ScreenSettingsPanel from "./_components/Screen/index.svelte"
@@ -20,10 +20,6 @@ const validate = (id: string) => {
 
 $: componentId = $componentStore.selectedComponentId
 $: routeComponentId = $params.componentId
-
-$: if (componentId) {
-  builderStore.selectResource(componentId)
-}
 
 onMount(() => {
   if (routeComponentId === "new") {

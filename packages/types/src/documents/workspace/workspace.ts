@@ -1,4 +1,3 @@
-import type { SocketSession } from "../../sdk"
 import type { Document, Snippet, Theme, User } from ".."
 
 export type WorkspaceMetadataErrors = { [key: string]: string[] }
@@ -19,7 +18,6 @@ export interface Workspace extends Document {
   customTheme?: AppCustomTheme
   revertableVersion?: string
   lockedBy?: User
-  sessions?: SocketSession[]
   /** @deprecated use workspace app navigation instead */
   navigation?: AppNavigation
   automationErrors?: WorkspaceMetadataErrors

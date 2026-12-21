@@ -31,7 +31,6 @@ import { sortedIntegrations } from "./sortedIntegrations"
 // Backend
 import { tables } from "./tables"
 import { themeStore } from "./theme"
-import { isOnlyUser, userSelectedResourceMap, userStore } from "./users"
 import { workspaceAppStore } from "./workspaceApps"
 import { workspaceDeploymentStore } from "./workspaceDeployment"
 import { workspaceFavouriteStore } from "./workspaceFavourites"
@@ -51,7 +50,6 @@ export {
   deploymentStore,
   hoverStore,
   integrations,
-  isOnlyUser,
   layoutStore,
   navigationStore,
   oauth2,
@@ -71,8 +69,6 @@ export {
   sortedScreens,
   tables,
   themeStore,
-  userSelectedResourceMap,
-  userStore,
   workspaceAppStore,
   workspaceDeploymentStore,
   workspaceFavouriteStore,

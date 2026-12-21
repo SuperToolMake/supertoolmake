@@ -1,10 +1,5 @@
 import { DefaultAppTheme, ensureValidTheme } from "@supertoolmake/shared-core"
-import type {
-  AppCustomTheme,
-  Theme,
-  UpdateWorkspaceResponse,
-  Workspace,
-} from "@supertoolmake/types"
+import type { AppCustomTheme, Theme, Workspace } from "@supertoolmake/types"
 import { get } from "svelte/store"
 import { API } from "@/api"
 import { BudiStore } from "../BudiStore"
@@ -47,15 +42,6 @@ export class ThemeStore extends BudiStore<ThemeState> {
     this.update((state) => ({
       ...state,
       customTheme: app.customTheme || {},
-    }))
-  }
-
-  syncMetadata = (metadata: UpdateWorkspaceResponse) => {
-    const { theme, customTheme } = metadata
-    this.update((state) => ({
-      ...state,
-      theme: ensureValidTheme(theme, DefaultAppTheme),
-      customTheme: customTheme || {},
     }))
   }
 }

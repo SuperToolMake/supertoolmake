@@ -79,34 +79,6 @@ export const SqlNumberTypeRangeMap = {
   },
 }
 
-export enum SocketEvent {
-  UserUpdate = "UserUpdate",
-  UserDisconnect = "UserDisconnect",
-  Heartbeat = "Heartbeat",
-}
-
-export enum GridSocketEvent {
-  RowChange = "RowChange",
-  DatasourceChange = "DatasourceChange",
-  SelectDatasource = "SelectDatasource",
-  SelectCell = "SelectCell",
-  WorkspaceAppChange = "WorkspaceAppChange",
-}
-
-export enum BuilderSocketEvent {
-  SelectApp = "SelectApp",
-  TableChange = "TableChange",
-  DatasourceChange = "DatasourceChange",
-  LockTransfer = "LockTransfer",
-  ScreenChange = "ScreenChange",
-  AppMetadataChange = "AppMetadataChange",
-  SelectResource = "SelectResource",
-  AppPublishChange = "AppPublishChange",
-  RoleChange = "RoleChange",
-  WorkspaceAppChange = "WorkspaceAppChange",
-}
-
-export const SocketSessionTTL = 60
 export const ValidQueryNameRegex = /^[^()]*$/
 export const ValidColumnNameRegex = /^[_a-zA-Z0-9\s]*$/g
 export const ValidSnippetNameRegex = /^[a-z_][a-z0-9_]*$/i

@@ -1,6 +1,6 @@
 import { RoleUtils } from "@supertoolmake/frontend-core"
 import type { Role, UIRole } from "@supertoolmake/types"
-import { derived, get, type Writable } from "svelte/store"
+import { derived, type Writable } from "svelte/store"
 import { API } from "@/api"
 import { DerivedBudiStore } from "../BudiStore"
 
@@ -62,32 +62,6 @@ export class RoleStore extends DerivedBudiStore<Role[], UIRole[]> {
     const savedRole = await API.saveRole(role)
     await this.fetch()
     return savedRole
-  }
-
-  replace = (roleId: string, role?: Role) => {
-    // Handles external updates of roles
-    if (!roleId) {
-      return
-    }
-
-    // Handle deletion
-    if (!role) {
-      this.update((state) => state.filter((x) => x._id !== roleId))
-      return
-    }
-
-    // Add new role
-    const index = get(this).findIndex((x) => x._id === role._id)
-    if (index === -1) {
-      this.update((state) => [...state, role])
-    }
-    // Update existing role
-    else if (role) {
-      this.update((state) => {
-        state[index] = role
-        return [...state]
-      })
-    }
   }
 }
 
