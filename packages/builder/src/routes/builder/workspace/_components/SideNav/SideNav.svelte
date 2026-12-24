@@ -418,9 +418,7 @@ onDestroy(() => {
                               <Icon
                                 name="globe-simple"
                                 size="S"
-                                hoverable
-                                color="#fff"
-                                hoverColor="#fff"
+                                color="var(--live-app-icon-color, #fff)"
                                 tooltip="View live app"
                                 tooltipType={TooltipType.Info}
                                 tooltipPosition={TooltipPosition.Top}

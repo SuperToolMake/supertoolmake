@@ -242,7 +242,7 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
     color: var(--ink);
   }
   button[aria-pressed="true"] {
-    border-color: var(--accent);
+    border-color: var(--query-keyword, var(--accent));
   }
   button:focus-visible {
     outline-offset: -2px;

@@ -16,6 +16,9 @@ html.spectrum--light {
   --spectrum-alias-border-color-selected: var(--spectrum-global-color-gray-700);
   --drop-shadow: rgb(26 42 62 / 10%);
 
+  --larus-blue: #52748f;
+  --spectrum-tooltip-info-background-color: var(--larus-blue);
+  --live-app-icon-color: var(--spectrum-global-color-gray-900);
   --query-keyword: #b43569;
   --query-binding: #23577d;
 }
@@ -37,7 +40,7 @@ html.spectrum--light .spectrum-Button--cta:focus-visible {
 
 html.spectrum--light .spectrum-Switch--emphasized
   .spectrum-Switch-input:enabled:checked + .spectrum-Switch-switch {
-  --spectrum-global-color-blue-500: #52748f;
+  --spectrum-global-color-blue-500: var(--larus-blue);
   --spectrum-global-color-blue-600: #45647e;
   --spectrum-global-color-blue-700: #39556d;
   --spectrum-switch-m-handle-background-color: #fff;

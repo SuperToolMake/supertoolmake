@@ -424,7 +424,7 @@ function resizeWithKeys(event: KeyboardEvent) {
     border-bottom: 2px solid transparent;
   }
   .tabs button[aria-pressed="true"] {
-    border-color: var(--accent);
+    border-color: var(--query-keyword, var(--accent));
   }
   .expand,
   .actions button {

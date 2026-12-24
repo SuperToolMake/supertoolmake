@@ -4,7 +4,8 @@ import { goto as gotoStore } from "@roxi/routify"
 import IntegrationIcon from "@/components/backend/DatasourceNavigator/IntegrationIcon.svelte"
 import CreationPage from "@/components/common/CreationPage.svelte"
 import { IntegrationTypes } from "@/constants/backend"
-import { datasources, sortedIntegrations as integrations } from "@/stores/builder"
+import { sortedIntegrations as integrations } from "@/stores/builder"
+import { apiNavigation } from "@/stores/builder/apiNavigation"
 import CreateExternalDatasourceModal from "../data/_components/CreateExternalDatasourceModal/index.svelte"
 import DatasourceOption from "../data/_components/DatasourceOption.svelte"
 import RestImportQueriesModal from "../data/datasource/[datasourceId]/_components/panels/Queries/RestImportQueriesModal.svelte"
@@ -20,16 +21,6 @@ const openDatasourceModal = (integration: any) => {
 
 const openRestQuery = () => goto("../query/new")
 
-const close = () => {
-  if (nonSqlDatasources.length) {
-    goto(`../datasource/[datasourceId]`, {
-      datasourceId: nonSqlDatasources[0]._id!,
-    })
-  } else {
-    goto("../")
-  }
-}
-
 $: goto = $gotoStore
 
 let externalDatasourceModal: CreateExternalDatasourceModal
@@ -43,9 +34,6 @@ $: nonSqlIntegrations = ($integrations || []).filter(
 $: restIntegration = nonSqlIntegrations.find((i) => i.name === IntegrationTypes.REST)
 $: otherNonSqlIntegrations = nonSqlIntegrations.filter((i) => i.name !== IntegrationTypes.REST)
 
-$: nonSqlDatasources = ($datasources.list || []).filter((datasource) => !helpers.isSQL(datasource))
-
-$: hasNonSqlDatasources = nonSqlDatasources.length > 0
 $: disabled = externalDatasourceLoading
 </script>
 
@@ -55,8 +43,8 @@ $: disabled = externalDatasourceLoading
 />
 
 <CreationPage
-  showClose={hasNonSqlDatasources}
-  onClose={close}
+  showClose={$apiNavigation.hasApis}
+  onClose={() => goto("../")}
   heading="Add new API"
 >
   {#if restIntegration}

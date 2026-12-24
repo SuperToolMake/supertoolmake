@@ -78,13 +78,10 @@ async function deleteDatasource(datasource: Datasource) {
 
 async function deleteQuery(query: Query) {
   try {
-    // Go back to the datasource if we are deleting the active query
-    if ($queries.selectedQueryId === query._id) {
-      goto(`./datasource/[datasourceId]`, {
-        datasourceId: query.datasourceId,
-      })
-    }
     await queries.delete(query)
+    if (params.queryId === query._id) {
+      goto("./datasource/[datasourceId]", { datasourceId: query.datasourceId }, { mode: "replace" })
+    }
     await datasources.fetch()
     notifications.success("Query deleted")
   } catch {

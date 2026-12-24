@@ -8,12 +8,12 @@ import { datasources } from "@/stores/builder"
 $params
 $goto
 
-const buildNewQuery = (isRestQuery) => {
+const buildNewQuery = ({ datasourceId, isRestQuery }) => {
   let query = {
     name: "Untitled query",
     transformer: "return data",
     schema: {},
-    datasourceId: $params.datasourceId,
+    datasourceId,
     parameters: [],
     fields: {},
     queryVerb: "read",
@@ -32,7 +32,7 @@ $: {
   }
 }
 $: isRestQuery = datasource?.source === IntegrationTypes.REST
-$: query = buildNewQuery(isRestQuery)
+$: query = buildNewQuery({ datasourceId: $params.datasourceId, isRestQuery })
 $: {
   if (isRestQuery) {
     $goto(`../../../../apis/query/new/${$params.datasourceId}`)

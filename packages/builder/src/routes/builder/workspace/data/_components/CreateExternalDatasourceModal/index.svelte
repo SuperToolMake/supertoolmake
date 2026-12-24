@@ -14,20 +14,23 @@ import { createOnGoogleAuthStore } from "./stores/onGoogleAuth.js"
 $goto
 
 export let loading = false
+export let datasourceRoute = "../datasource/[datasourceId]"
 const store = createDatasourceCreationStore()
 const onGoogleAuth = createOnGoogleAuthStore()
 let modal
 
-const handleStoreChanges = (store, modal, goto) => {
-  store.stage === null ? modal?.hide() : modal?.show()
-
-  if (store.finished) {
-    const queryString =
-      store.datasource.plus || store.datasource.source === "REST" ? "" : "?promptQuery=true"
-    goto("../datasource/[datasourceId]", {
-      datasourceId: `${store.datasource._id}${queryString}`,
-    })
-  }
+$: if ($store.finished) {
+  const { datasource } = $store
+  const promptQuery = !datasource.plus && datasource.source !== "REST"
+  store.reset()
+  $goto(datasourceRoute, {
+    datasourceId: datasource._id,
+    ...(promptQuery && { promptQuery: "true" }),
+  })
+} else if ($store.stage === null) {
+  modal?.hide()
+} else {
+  modal?.show()
 }
 
 export function show(integration) {
@@ -68,8 +71,6 @@ const createDatasource = async (config) => {
 
   return keepOpen
 }
-
-$: handleStoreChanges($store, modal, $goto)
 
 // Triggers opening the config editor whenever Google OAuth returns the user to the page
 $: $onGoogleAuth((integration, config) => {
