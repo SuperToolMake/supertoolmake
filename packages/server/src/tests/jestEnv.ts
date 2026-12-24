@@ -1,11 +1,22 @@
 import { tmpdir } from "node:os"
 import { Agent, MockAgent, setGlobalDispatcher, fetch as undiciFetch } from "undici"
 
-process.env.SELF_HOSTED = "1"
 process.env.NODE_ENV = "jest"
-process.env.MULTI_TENANCY = "1"
 process.env.APP_PORT = "0"
 process.env.WORKER_PORT = "0"
+// Allow loopback testcontainers while retaining the other default SSRF blocks.
+process.env.BLACKLIST_IPS = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "100.64.0.0/10",
+  "169.254.0.0/16",
+  "0.0.0.0/8",
+  "2001::/32",
+  "64:ff9b:1::/48",
+  "fc00::/7",
+  "fe80::/10",
+].join(",")
 // @ts-expect-error
 process.env.BUDIBASE_DIR = tmpdir("budibase-unittests")
 process.env.LOG_LEVEL = process.env.LOG_LEVEL || "error"

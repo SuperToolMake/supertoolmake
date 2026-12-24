@@ -101,12 +101,13 @@ $: sections = getSections(componentInstance, componentDefinition, isScreen, tag,
     >
       {#if section.info}
         <div class="section-info">
-          <InfoDisplay body={section.info} />
+          <InfoDisplay body={section.info} allowHtml />
         </div>
       {:else if idx === 0 && section.name === "General" && componentDefinition?.info && !tag}
         <InfoDisplay
           title={componentDefinition.name}
           body={componentDefinition.info}
+          allowHtml
         />
       {/if}
       <div class="settings">
@@ -142,6 +143,7 @@ $: sections = getSections(componentInstance, componentDefinition, isScreen, tag,
                 // Field select settings
                 explanation: setting.explanation,
                 allowHTML: setting.allowHTML,
+                allowJS: setting.allowJS ?? true,
 
                 // Component configuration
                 componentType: setting.componentType,

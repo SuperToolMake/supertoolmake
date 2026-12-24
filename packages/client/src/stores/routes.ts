@@ -1,6 +1,7 @@
 import { get, writable } from "svelte/store"
 import { push } from "svelte-spa-router"
 import { API } from "@/api"
+import { handleHistoryPush } from "@/utils/navigationRestore"
 import { builderStore } from "./builder"
 import { peekStore } from "./peek"
 
@@ -87,6 +88,9 @@ const createRouteStore = () => {
       return
     }
     if (url) {
+      // This is a new navigation rather than a back/forward one, so any
+      // pending restore state is no longer valid
+      handleHistoryPush()
       // If we're already peeking, don't peek again
       const isPeeking = get(store).queryParams?.peek
       const external = !url.startsWith("/")

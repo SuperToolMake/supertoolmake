@@ -11,6 +11,11 @@ import {
   getActiveConditions,
   reduceConditionActions,
 } from "@/utils/conditions"
+import {
+  consumePendingScrollRestore,
+  recordScreenScroll,
+  restoreScreenScroll,
+} from "@/utils/navigationRestore"
 import { authStore } from "@/stores/auth"
 import { currentRole } from "@/stores/derived/currentRole.js"
 
@@ -333,6 +338,58 @@ $: if (sidePanelContainer && sidePanelPosition !== prevSidePanelPosition) {
   prevSidePanelPosition = sidePanelPosition
 }
 
+let screenWrapperEl
+let mainWrapperEl
+
+const handleScreenWrapperScroll = () => {
+  if (screenWrapperEl) {
+    recordScreenScroll(screenWrapperEl.scrollTop)
+  }
+}
+
+const handleMainWrapperScroll = () => {
+  if (mainWrapperEl) {
+    recordScreenScroll(mainWrapperEl.scrollTop)
+  }
+}
+
+// Depending on the layout, either the outer wrapper or the main wrapper is
+// the element that scrolls
+const getScrollableElement = () => {
+  for (const element of [mainWrapperEl, screenWrapperEl]) {
+    if (!element) {
+      continue
+    }
+    const { overflowY } = getComputedStyle(element)
+    if (overflowY === "auto" || overflowY === "scroll") {
+      return element
+    }
+  }
+  return null
+}
+
+const restoreScrollForRoute = (_routeStore) => {
+  const target = consumePendingScrollRestore()
+  if (target == null) {
+    return
+  }
+  // Wait for the next frame so that the new screen has rendered and the
+  // scroll element is available
+  requestAnimationFrame(() => {
+    const element = getScrollableElement()
+    if (element) {
+      restoreScreenScroll(element, target)
+    }
+  })
+}
+
+// Restore the previous scroll position when navigating back in the browser.
+// This depends on the route store so that it re-runs whenever the active
+// screen changes
+$: if (!$builderStore.inBuilder) {
+  restoreScrollForRoute($routeStore)
+}
+
 $: screenId = $builderStore.inBuilder ? `${$builderStore.screen?._id}-screen` : "screen"
 $: navigationId = $builderStore.inBuilder ? `${$builderStore.screen?._id}-navigation` : "navigation"
 
@@ -359,7 +416,11 @@ const handleBannerActionClick = () => {
   data-name="Screen"
   data-icon="browser"
 >
-  <div class="screen-wrapper layout-body">
+  <div
+    class="screen-wrapper layout-body"
+    bind:this={screenWrapperEl}
+    on:scroll={handleScreenWrapperScroll}
+  >
     {#if showBanner && (typeClass !== "left" || mobile)}
       <div class="banner" style={bannerStyle}>
         <div class="banner-content">
@@ -512,7 +573,9 @@ const handleBannerActionClick = () => {
       {/if}
       <div
         class="main-wrapper"
+        bind:this={mainWrapperEl}
         style={screenStyle}
+        on:scroll={handleMainWrapperScroll}
         on:click={() => {
           if ($builderStore.inBuilder) {
             builderStore.actions.selectComponent(screenId)

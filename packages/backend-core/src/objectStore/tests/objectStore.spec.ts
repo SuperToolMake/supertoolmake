@@ -1,5 +1,12 @@
-import { PassThrough } from "node:stream"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { PassThrough, Readable, Writable } from "node:stream"
+import { pipeline } from "node:stream/promises"
+import { createGzip } from "node:zlib"
 import { Upload } from "@aws-sdk/lib-storage"
+import { Response } from "node-fetch"
+import tar from "tar-fs"
 import { structures } from "../../../tests"
 import { fetchWithBlacklist } from "../../utils/outboundFetch"
 import {
@@ -413,5 +420,38 @@ describe("objectStore", () => {
 
       expect(fetchWithBlacklistMock).toHaveBeenCalledWith("http://169.254.169.254/metadata/v1/")
     })
+  })
+
+  it("skips symlinks when extracting a downloaded archive", async () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "supertoolmake-objectstore-"))
+    const source = path.join(fixture, "source")
+    const destination = path.join(fixture, "destination")
+
+    try {
+      fs.mkdirSync(source)
+      fs.mkdirSync(destination)
+      fs.writeFileSync(path.join(source, "file.txt"), "safe content")
+      fs.symlinkSync("file.txt", path.join(source, "symlink.txt"))
+
+      const chunks: Buffer[] = []
+      await pipeline(
+        tar.pack(source, { entries: ["file.txt", "symlink.txt"] }),
+        createGzip(),
+        new Writable({
+          write(chunk: Buffer, _encoding, callback) {
+            chunks.push(chunk)
+            callback()
+          },
+        })
+      )
+      fetchWithBlacklistMock.mockResolvedValue(new Response(Readable.from([Buffer.concat(chunks)])))
+
+      await downloadTarballDirect("https://example.com/archive.tar.gz", destination)
+
+      expect(fs.readdirSync(destination)).toEqual(["file.txt"])
+      expect(fs.readFileSync(path.join(destination, "file.txt"), "utf8")).toBe("safe content")
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true })
+    }
   })
 })

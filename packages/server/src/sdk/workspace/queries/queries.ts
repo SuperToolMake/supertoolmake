@@ -1,4 +1,5 @@
-import { context } from "@supertoolmake/backend-core"
+import { context, HTTPError } from "@supertoolmake/backend-core"
+import { isQueryId } from "@supertoolmake/shared-core"
 import { processJsonStringSync, processStringSync } from "@supertoolmake/string-templates"
 import type { JSONValue, Query, QuerySchema } from "@supertoolmake/types"
 import { BaseQueryVerbs } from "../../../constants"
@@ -9,11 +10,15 @@ export interface EnrichContextOpts {
   escapeNewlines?: boolean
 }
 
+interface EnrichJsonOptions extends Required<EnrichContextOpts> {
+  preserveNullValues: boolean
+}
+
 const DEFAULT_ENRICH_CONTEXT_OPTS: Required<EnrichContextOpts> = {
   escapeNewlines: true,
 }
 
-const JSON_TEMPLATE_FIELDS = new Set(["json", "customData", "requestBody"])
+const JSON_TEMPLATE_FIELDS = new Set(["json", "customData", "requestBody", "delete", "row", "rows"])
 type EnrichableRecord = Record<string, JSONValue | undefined>
 
 const processTemplateString = (
@@ -28,11 +33,7 @@ const processTemplateString = (
   })
 }
 
-const enrichJsonTemplate = (
-  template: string,
-  parameters: object,
-  options: Required<EnrichContextOpts>
-) =>
+const enrichJsonTemplate = (template: string, parameters: object, options: EnrichJsonOptions) =>
   enrichJsonValue(
     processJsonStringSync(template, parameters, {
       noEscaping: true,
@@ -43,10 +44,19 @@ const enrichJsonTemplate = (
     options
   )
 
+const setJsonKey = (target: Record<string, JSONValue>, key: string, value: JSONValue) => {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+}
+
 const enrichJsonValue = (
   value: JSONValue,
   parameters: object,
-  options: Required<EnrichContextOpts>
+  options: EnrichJsonOptions
 ): JSONValue => {
   if (Array.isArray(value)) {
     return value.map((item) => enrichJsonValue(item, parameters, options))
@@ -59,11 +69,11 @@ const enrichJsonValue = (
   const enrichedQuery: Record<string, JSONValue> = {}
   for (const key of Object.keys(value)) {
     const fieldValue = value[key]
-    if (fieldValue == null) {
+    if (fieldValue === undefined || (fieldValue === null && !options.preserveNullValues)) {
       continue
     }
     const enrichedKey = processTemplateString(key, parameters, options)
-    enrichedQuery[enrichedKey] = enrichJsonValue(fieldValue, parameters, options)
+    setJsonKey(enrichedQuery, enrichedKey, enrichJsonValue(fieldValue, parameters, options))
   }
   return enrichedQuery
 }
@@ -80,12 +90,18 @@ const enrichContextObject = async (
       continue
     }
     const enrichedKey = processTemplateString(key, parameters, options)
+    const isJsonField = JSON_TEMPLATE_FIELDS.has(enrichedKey)
+    const jsonOptions: EnrichJsonOptions = { ...options, preserveNullValues: isJsonField }
     if (typeof fieldValue === "string") {
-      enrichedQuery[enrichedKey] = JSON_TEMPLATE_FIELDS.has(enrichedKey)
-        ? enrichJsonTemplate(fieldValue, parameters, options)
-        : processTemplateString(fieldValue, parameters, options)
+      setJsonKey(
+        enrichedQuery,
+        enrichedKey,
+        isJsonField
+          ? enrichJsonTemplate(fieldValue, parameters, jsonOptions)
+          : processTemplateString(fieldValue, parameters, options)
+      )
     } else {
-      enrichedQuery[enrichedKey] = enrichJsonValue(fieldValue, parameters, options)
+      setJsonKey(enrichedQuery, enrichedKey, enrichJsonValue(fieldValue, parameters, jsonOptions))
     }
   }
   return enrichedQuery
@@ -126,6 +142,9 @@ function enrichQueries(input: any) {
 }
 
 export async function find(queryId: string) {
+  if (!isQueryId(queryId)) {
+    throw new HTTPError("Query not found", 404)
+  }
   const db = context.getWorkspaceDB()
   const workspaceId = context.getWorkspaceId()
   const query = enrichQueries(await db.get(queryId))

@@ -128,22 +128,4 @@ describe("Application Meta Store", () => {
 
     expect(ctx.test.store.routes).toStrictEqual(fakeRoutes)
   })
-
-  it("Sync app metadata after socket update", (ctx) => {
-    const fakeMetadata = {
-      name: "updated_name",
-      url: "/update-url",
-      icon: {
-        name: "Launch",
-        color: "var(--spectrum-global-color-orange-600)",
-      },
-    }
-
-    ctx.test.appStore.syncMetadata(fakeMetadata)
-
-    expect(ctx.test.store).toStrictEqual({
-      ...INITIAL_APP_META_STATE,
-      ...fakeMetadata,
-    })
-  })
 })

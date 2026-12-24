@@ -1,3 +1,5 @@
+import { LoginMethod } from "@supertoolmake/types"
+
 mockAuthWithNoCookie()
 mockWorker()
 
@@ -194,6 +196,20 @@ describe("Current app middleware", () => {
         }
       })
       await checkExpected()
+    })
+
+    it("requires workspace access when using a user API key", async () => {
+      mockAuthWithCookie()
+      config.setUser()
+      config.ctx.loginMethod = LoginMethod.API_KEY
+      config.ctx.internal = false
+      config.throw.mockImplementation((_status: number, message: string) => {
+        throw new Error(message)
+      })
+
+      await expect(config.executeMiddleware()).rejects.toThrow(
+        "API key requires builder or global admin access"
+      )
     })
   })
 })

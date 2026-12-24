@@ -1,5 +1,6 @@
+import net from "node:net"
 import { ConfidentialClientApplication } from "@azure/msal-node"
-import { sql } from "@supertoolmake/backend-core"
+import { utils as coreUtils, sql } from "@supertoolmake/backend-core"
 import { utils } from "@supertoolmake/shared-core"
 import {
   type ConnectionInfo,
@@ -35,6 +36,30 @@ import {
 const Sql = sql.Sql
 
 const DEFAULT_SCHEMA = "dbo"
+
+interface SocketTarget {
+  host: string
+  port: number
+}
+
+export async function connectToSafeHost({
+  host,
+  port,
+  signal,
+}: SocketTarget & { signal?: AbortSignal }): Promise<net.Socket> {
+  const ip = await coreUtils.resolveSafeHostIp(host)
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: ip, port })
+    const onAbort = () => socket.destroy(new Error("Connection aborted"))
+    signal?.addEventListener("abort", onAbort, { once: true })
+    socket.once("error", reject)
+    socket.once("connect", () => {
+      signal?.removeEventListener("abort", onAbort)
+      socket.removeListener("error", reject)
+      resolve(socket)
+    })
+  })
+}
 
 enum MSSQLConfigAuthType {
   AZURE_ACTIVE_DIRECTORY = "Azure Active Directory",
@@ -232,13 +257,25 @@ class SqlServerIntegration extends Sql implements DatasourcePlus {
     try {
       // if encrypt is undefined, then default is to encrypt
       const encrypt = this.config.encrypt === undefined || this.config.encrypt
+      const port = Number(this.config.port)
+      const namedServer = /^(.*)\\(.*)$/.exec(this.config.server)
+      const host = namedServer ? namedServer[1] : this.config.server
+      const ip = await coreUtils.resolveSafeHostIp(host)
       const clientCfg: sqlServer.config = {
         user: this.config.user,
         password: this.config.password,
-        server: this.config.server,
+        // Named-instance lookup is a UDP request, so pass the checked IP.
+        server: namedServer ? `${ip}\\${namedServer[2]}` : this.config.server,
         database: this.config.database,
-        port: Number(this.config.port),
+        port,
         options: {
+          ...(namedServer && !net.isIP(host) && { serverName: host }),
+          connector: (target?: SocketTarget, _lookup?: unknown, signal?: AbortSignal) =>
+            connectToSafeHost({
+              host: target?.host ?? host,
+              port: target?.port ?? port,
+              signal,
+            }),
           encrypt,
           enableArithAbort: true,
           requestTimeout: env.QUERY_THREAD_TIMEOUT,

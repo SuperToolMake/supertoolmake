@@ -19,7 +19,6 @@ const {
   hoveredRowId,
   config,
   selectedCellMap,
-  userCellMap,
   focusedRow,
   scrollLeft,
   dispatch,
@@ -95,7 +94,6 @@ $: width = GutterWidth + ($displayColumn?.width || 0)
             rowIdx={row.__idx}
             topRow={idx === 0}
             focused={$focusedCellId === cellId}
-            selectedUser={$userCellMap[cellId]}
             width={$displayColumn.width}
             column={$displayColumn}
             contentLines={$contentLines}

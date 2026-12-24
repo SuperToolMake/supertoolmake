@@ -172,8 +172,12 @@ $: onModeChange(mode)
       {/if}
       {#if hoverTarget.code}
         {#if mode === BindingMode.Text || (mode === BindingMode.JavaScript && hoverTarget.type === "binding")}
-          <!-- biome-ignore lint: svelte/no-at-html-tags-->
-          <pre>{@html hoverTarget.code}</pre>
+          {#if hoverTarget.type === "binding"}
+            <!-- biome-ignore lint: svelte/no-at-html-tags-->
+            <pre>{@html hoverTarget.code}</pre>
+          {:else}
+            <pre>{hoverTarget.code}</pre>
+          {/if}
         {:else}
           <CodeEditor
             value={hoverTarget.code?.trim()}

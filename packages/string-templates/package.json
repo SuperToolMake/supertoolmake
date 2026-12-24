@@ -3,13 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "description": "Handlebars wrapper for templating.",
-  "main": "dist/bundle.cjs",
   "module": "dist/bundle.mjs",
   "types": "dist/index.d.ts",
   "license": "MPL-2.0",
   "exports": {
     ".": {
-      "require": "./dist/bundle.cjs",
       "import": "./dist/bundle.mjs"
     },
     "./package.json": "./package.json"
@@ -25,7 +23,7 @@
     "@budibase/handlebars-helpers": "0.14.3",
     "@budibase/vm-browserify": "1.1.4",
     "dayjs": "1.10.8",
-    "handlebars": "4.7.9"
+    "handlebars": "4.7.10"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "29.0.2",
@@ -35,9 +33,13 @@
     "@rollup/plugin-terser": "1.0.0",
     "@rollup/plugin-typescript": "12.1.4",
     "@types/doctrine": "0.0.9",
+    "@types/node": "26.6.11",
     "doctrine": "3.0.0",
+    "jest": "30.0.5",
     "marked": "4.0.10",
     "rollup": "4.59.0",
-    "rollup-plugin-polyfill-node": "0.13.0"
+    "rollup-plugin-polyfill-node": "0.13.0",
+    "ts-node": "10.8.1",
+    "typescript": "5.9.2"
   }
 }

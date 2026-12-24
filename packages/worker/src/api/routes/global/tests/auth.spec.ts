@@ -306,6 +306,25 @@ describe("/api/global/auth", () => {
     })
   })
 
+  describe("POST /api/global/auth/init", () => {
+    it("does not sign attacker-controlled authentication claims", async () => {
+      const response = await config.request
+        .post("/api/global/auth/init")
+        .set(config.tenantIdHeaders())
+        .send({ userId: "us_attacker", sessionId: "attacker-session", exp: 9999999999 })
+        .expect(200)
+      const cookies = response.headers["set-cookie"]
+      const initCookie = (Array.isArray(cookies) ? cookies : [cookies]).find((cookie: string) =>
+        cookie.startsWith(`${constants.Cookie.Init}=`)
+      )
+      expect(initCookie).toBeDefined()
+
+      const encodedToken = decodeURIComponent(initCookie!.split(";")[0].split("=")[1])
+      const payload = JSON.parse(Buffer.from(encodedToken.split(".")[1], "base64url").toString())
+      expect(payload).toEqual({ iat: expect.any(Number) })
+    })
+  })
+
   describe("oidc", () => {
     afterEach(() => {
       nock.cleanAll()
@@ -317,7 +336,6 @@ describe("/api/global/auth", () => {
       return chosenConfig.uuid
     }
 
-    // MULTI TENANT
     describe("GET /api/global/auth/:tenantId/oidc/configs/:configId", () => {
       it("redirects to auth provider", async () => {
         nock("http://someconfigurl").get("/").times(1).reply(200, {
@@ -336,7 +354,7 @@ describe("/api/global/auth", () => {
         expect(location).toBeDefined()
         expect(
           location!.startsWith(
-            `http://example.com/auth?response_type=code&client_id=clientId&redirect_uri=http%3A%2F%2Flocalhost%3A10000%2Fapi%2Fglobal%2Fauth%2F${config.tenantId}%2Foidc%2Fcallback&scope=openid%20profile%20email%20offline_access`
+            `http://example.com/auth?response_type=code&client_id=clientId&redirect_uri=http%3A%2F%2Flocalhost%3A10000%2Fapi%2Fglobal%2Fauth%2Foidc%2Fcallback&scope=openid%20profile%20email%20offline_access`
           )
         ).toBe(true)
       })

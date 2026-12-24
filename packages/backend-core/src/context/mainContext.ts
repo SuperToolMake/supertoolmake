@@ -49,17 +49,9 @@ export function getPlatformURL() {
   return env.PLATFORM_URL
 }
 
-export function isMultiTenant() {
-  return Boolean(env.MULTI_TENANCY)
-}
-
 export function isTenantIdSet() {
   const context = Context.get()
   return Boolean(context?.tenantId)
-}
-
-export function isTenancyEnabled() {
-  return env.MULTI_TENANCY
 }
 
 /**
@@ -70,19 +62,7 @@ export function getTenantIDFromWorkspaceID(workspaceId: string) {
   if (!workspaceId) {
     return
   }
-  if (!isMultiTenant()) {
-    return DEFAULT_TENANT_ID
-  }
-  const split = workspaceId.split(SEPARATOR)
-  const hasDev = split[1] === DocumentType.DEV
-  if ((hasDev && split.length === 3) || (!hasDev && split.length === 2)) {
-    return
-  }
-  if (hasDev) {
-    return split[2]
-  } else {
-    return split[1]
-  }
+  return DEFAULT_TENANT_ID
 }
 
 function updateContext(updates: ContextMap): ContextMap {
@@ -121,28 +101,10 @@ export async function doInContext(workspaceId: string, task: any): Promise<any> 
 
 export async function doInTenant<T>(tenantId: string | undefined, task: () => T): Promise<T> {
   // make sure default always selected in single tenancy
-  if (!env.MULTI_TENANCY) {
-    tenantId = tenantId || DEFAULT_TENANT_ID
-  }
+  tenantId = tenantId || DEFAULT_TENANT_ID
 
   const updates = tenantId ? { tenantId } : {}
   return newContext(updates, task)
-}
-
-// We allow self-host licensed users to make use of some Budicloud services.
-// When they do this, they use their license key as an API
-// key. We use that license key to identify the tenant ID, and we set the
-// context to be self-host using cloud. This affects things like where their
-// quota documents get stored (because we want to avoid creating a new global
-// DB for each self-host tenant).
-export async function doInSelfHostTenantUsingCloud<T>(tenantId: string, task: () => T): Promise<T> {
-  const updates = { tenantId, isSelfHostUsingCloud: true }
-  return newContext(updates, task)
-}
-
-export function isSelfHostUsingCloud() {
-  const context = Context.get()
-  return Boolean(context?.isSelfHostUsingCloud)
 }
 
 export async function doInWorkspaceContext<T>(workspaceId: string, task: () => T): Promise<T> {
@@ -207,15 +169,7 @@ export function getIdentity(): IdentityContext | undefined {
 }
 
 export function getTenantId(): string {
-  if (!isMultiTenant()) {
-    return DEFAULT_TENANT_ID
-  }
-  const context = Context.get()
-  const tenantId = context?.tenantId
-  if (!tenantId) {
-    throw new Error("Tenant id not found")
-  }
-  return tenantId
+  return DEFAULT_TENANT_ID
 }
 
 export function getAutomationId(): string | undefined {
@@ -302,11 +256,8 @@ export function getEnvironmentVariables() {
 
 export function getGlobalDB(): Database {
   const context = Context.get()
-  if (!context || (env.MULTI_TENANCY && !context.tenantId)) {
+  if (!context) {
     throw new Error("Global DB not found")
-  }
-  if (context.isSelfHostUsingCloud) {
-    throw new Error("Global DB not found - self-host users using cloud don't have a global DB")
   }
   return getDB(baseGlobalDBName(context?.tenantId))
 }
@@ -326,9 +277,6 @@ export function getWorkspaceDB(opts?: any): Database {
   const workspaceId = getWorkspaceId()
   if (!workspaceId) {
     throw new Error("Unable to retrieve workspace DB - no workspace ID.")
-  }
-  if (isSelfHostUsingCloud()) {
-    throw new Error("Workspace DB not found - self-host users using cloud don't have workspace DBs")
   }
   return getDB(workspaceId, opts)
 }

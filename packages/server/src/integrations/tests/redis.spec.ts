@@ -7,8 +7,7 @@ class TestConfiguration {
 
   constructor(config: any = {}) {
     this.integration = new RedisIntegration.integration(config)
-    // have to kill the basic integration before replacing it
-    this.integration.client.quit()
+    // The connector initializes its Redis client lazily after validating the host.
     this.integration.client = new Redis({
       data: {
         test: "test",

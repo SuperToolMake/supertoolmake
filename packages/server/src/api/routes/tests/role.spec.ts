@@ -28,6 +28,15 @@ describe("/roles", () => {
       expect(res._rev).toBeDefined()
     })
 
+    it.each(
+      Object.values(BUILTIN_ROLE_IDS)
+    )("rejects creation with the built-in role name %s", async (builtin) => {
+      await config.api.roles.save(
+        { ...basicRole(), name: builtin },
+        { status: 400, body: { message: "Cannot update builtin roles." } }
+      )
+    })
+
     it("handle a role with invalid inherits", async () => {
       const role = basicRole()
       role.inherits = ["not_real", "some_other_not_real"]
@@ -63,6 +72,27 @@ describe("/roles", () => {
   })
 
   describe("update", () => {
+    it.each(
+      Object.values(BUILTIN_ROLE_IDS)
+    )("rejects a prefixed built-in role ID for %s", async (builtin) => {
+      const workspaceDb = dbCore.getDB(config.getDevWorkspaceId())
+      const keys = [dbCore.prefixRoleID(builtin)]
+      const before = await workspaceDb.allDocs({ keys, include_docs: true })
+
+      await config.api.roles.save(
+        {
+          ...basicRole(),
+          _id: dbCore.prefixRoleID(builtin),
+          name: builtin,
+          permissionId: BuiltinPermissionID.ADMIN,
+        },
+        { status: 400, body: { message: "Cannot update builtin roles." } }
+      )
+
+      const after = await workspaceDb.allDocs({ keys, include_docs: true })
+      expect(after.rows).toEqual(before.rows)
+    })
+
     it("updates a role", async () => {
       const role = basicRole()
       let res = await config.api.roles.save(role, {

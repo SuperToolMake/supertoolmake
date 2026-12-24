@@ -1,3 +1,4 @@
+import env from "../environment"
 import Client from "./redis"
 import * as utils from "./utils"
 
@@ -7,21 +8,22 @@ let userClient: Client,
   cacheClient: Client,
   writethroughClient: Client,
   lockClient: Client,
-  socketClient: Client,
   inviteListClient: Client,
   passwordResetClient: Client,
   docWritethroughClient: Client
 
 export async function init() {
   userClient = await Client.init(utils.Databases.USER_CACHE)
-  sessionClient = await Client.init(utils.Databases.SESSIONS)
+  sessionClient = await Client.init(
+    utils.Databases.SESSIONS,
+    env.REDIS_CLUSTERED ? undefined : utils.SelectableDatabase.SESSIONS
+  )
   workspaceClient = await Client.init(utils.Databases.WORKSPACE_METADATA)
   cacheClient = await Client.init(utils.Databases.GENERIC_CACHE)
   lockClient = await Client.init(utils.Databases.LOCKS)
   writethroughClient = await Client.init(utils.Databases.WRITE_THROUGH)
   inviteListClient = await Client.init(utils.Databases.INVITATIONS_LIST)
   passwordResetClient = await Client.init(utils.Databases.PW_RESETS)
-  socketClient = await Client.init(utils.Databases.SOCKET_IO, utils.SelectableDatabase.SOCKET_IO)
   docWritethroughClient = await Client.init(utils.Databases.DOC_WRITE_THROUGH)
 }
 
@@ -34,7 +36,6 @@ export async function shutdown() {
   await lockClient?.finish()
   await inviteListClient?.finish()
   await passwordResetClient?.finish()
-  await socketClient?.finish()
   await docWritethroughClient?.finish()
 }
 
@@ -82,13 +83,6 @@ export async function getLockClient() {
     await init()
   }
   return lockClient
-}
-
-export async function getSocketClient() {
-  if (!socketClient) {
-    await init()
-  }
-  return socketClient
 }
 
 export async function getInviteListClient() {

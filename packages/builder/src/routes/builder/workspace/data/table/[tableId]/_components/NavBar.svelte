@@ -1,6 +1,5 @@
 <script>
 import { AbsTooltip, Icon } from "@supertoolmake/bbui"
-import { UserAvatars } from "@supertoolmake/frontend-core"
 import { DataEnvironmentMode } from "@supertoolmake/types"
 import { params, url } from "@roxi/routify"
 import { derived } from "svelte/store"
@@ -15,7 +14,6 @@ import {
   dataEnvironmentStore,
   datasources,
   tables,
-  userSelectedResourceMap,
 } from "@/stores/builder"
 
 $params
@@ -62,7 +60,6 @@ $: tableId = $params.tableId
 $: isUsersTable = tableId === TableNames.USERS
 $: table = $tables.list.find((table) => table._id === tableId)
 $: datasource = $datasources.list.find((ds) => ds._id === table?.sourceId)
-$: tableSelectedBy = $userSelectedResourceMap[table?._id]
 $: isDevMode = $dataEnvironmentStore.mode === DataEnvironmentMode.DEVELOPMENT
 $: tableEditable = table?._id !== TableNames.USERS && isDevMode
 $: activeId = decodeURIComponent($params.tableId)
@@ -98,9 +95,6 @@ const tableUrl = derived(url, ($url) => (tableId) => $url(`../[tableId]`, { tabl
         {tableName}
       </div>
     </AbsTooltip>
-    {#if tableSelectedBy}
-      <UserAvatars size="XS" users={tableSelectedBy} />
-    {/if}
     {#if tableEditable}
       <Icon
         on:click={openTableContextMenu}

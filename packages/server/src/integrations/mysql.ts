@@ -1,4 +1,5 @@
-import { sql } from "@supertoolmake/backend-core"
+import net from "node:net"
+import { utils as coreUtils, sql } from "@supertoolmake/backend-core"
 import {
   type ConnectionInfo,
   DatasourceFeature,
@@ -141,7 +142,7 @@ export function bindingTypeCoerce(bindings: SqlQueryBinding) {
 }
 
 class MySQLIntegration extends Sql implements DatasourcePlus {
-  private readonly config: MySQLConfig
+  private readonly config: mysql.ConnectionOptions
   private client?: mysql.Connection
 
   constructor(config: MySQLConfig) {
@@ -165,10 +166,13 @@ class MySQLIntegration extends Sql implements DatasourcePlus {
     // https://github.com/sidorares/node-mysql2#api-and-configuration
     // https://github.com/mysqljs/mysql#ssl-options
 
-    // @ts-expect-error
-    delete config.rejectUnauthorized
     this.config = {
-      ...config,
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
+      ssl: config.ssl,
       typeCast: defaultTypeCasting,
       multipleStatements: true,
       timezone: "Z",
@@ -230,7 +234,18 @@ class MySQLIntegration extends Sql implements DatasourcePlus {
   }
 
   async connect() {
-    this.client = await mysql.createConnection(this.config)
+    const host = this.config.host ?? "localhost"
+    const port = this.config.port ?? 3306
+    const ip = await coreUtils.resolveSafeHostIp(host)
+    this.client = await mysql.createConnection({
+      ...this.config,
+      // Pin the socket to the checked address while preserving the hostname for TLS.
+      stream: () => {
+        const socket = net.connect({ host: ip, port })
+        socket.setNoDelay(true)
+        return socket
+      },
+    })
     const res = await this.internalQuery(
       {
         sql: "SELECT VERSION();",

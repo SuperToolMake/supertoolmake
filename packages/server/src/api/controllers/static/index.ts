@@ -4,7 +4,6 @@ import path from "node:path"
 import { PutObjectCommand, S3 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { BadRequestError, configs, context, objectStore, utils } from "@supertoolmake/backend-core"
-import { InvalidFileExtensions } from "@supertoolmake/shared-core"
 import { processString } from "@supertoolmake/string-templates"
 import {
   type AppProps,
@@ -17,6 +16,7 @@ import {
   type ServeAppResponse,
   type ServeBuilderPreviewResponse,
   type ServeClientLibraryResponse,
+  SourceName,
   type UserCtx,
   type Workspace,
 } from "@supertoolmake/types"
@@ -33,6 +33,7 @@ import {
   NODE_MODULES_PATH,
   shouldServeLocally,
 } from "../../../utilities/fileSystem"
+import { authorizeS3Upload } from "./s3Upload"
 import AppComponent from "./templates/App.svelte"
 
 const getUploadFilename = (file: unknown) => {
@@ -65,6 +66,9 @@ const getUploadMimeType = (file: unknown) => {
   return upload.mimetype || undefined
 }
 
+const PUBLIC_CLIENT_ASSETS = new Set(["manifest.json", "budibase-client.js"])
+const PUBLIC_CLIENT_CHUNK = /^chunks\/[a-zA-Z0-9_.-]+\.js$/
+
 export const uploadFile = async (ctx: Ctx<void, ProcessAttachmentResponse>) => {
   const file = ctx.request?.files?.file
   if (!file) {
@@ -88,10 +92,6 @@ export const uploadFile = async (ctx: Ctx<void, ProcessAttachmentResponse>) => {
         throw new BadRequestError(
           `File "${fileName}" has no extension, an extension is required to upload a file`
         )
-      }
-
-      if (!env.SELF_HOSTED && InvalidFileExtensions.includes(extension.toLowerCase())) {
-        throw new BadRequestError(`File "${fileName}" has an invalid extension: "${extension}"`)
       }
 
       // filenames converted to UUIDs so they are unique
@@ -273,6 +273,11 @@ export const serveClientLibrary = async (ctx: Ctx<void, ServeClientLibraryRespon
 export const serve3rdPartyFile = async (ctx: Ctx) => {
   const { file } = ctx.params
 
+  const assetPath = objectStore.sanitizeKey(file)
+  if ((!PUBLIC_CLIENT_ASSETS.has(file) && !PUBLIC_CLIENT_CHUNK.test(file)) || assetPath !== file) {
+    ctx.throw(404)
+  }
+
   const workspaceId = context.getWorkspaceId()
   if (!workspaceId) {
     ctx.throw(400, "No workspace ID provided - cannot fetch client library.")
@@ -305,7 +310,7 @@ export const serveServiceWorker = async (ctx: Ctx) => {
 }
 
 export const getSignedUploadURL = async (
-  ctx: Ctx<GetSignedUploadUrlRequest, GetSignedUploadUrlResponse>
+  ctx: UserCtx<GetSignedUploadUrlRequest, GetSignedUploadUrlResponse>
 ) => {
   // Ensure datasource is valid
   let datasource
@@ -318,6 +323,11 @@ export const getSignedUploadURL = async (
   } catch (_error) {
     ctx.throw(400, "The specified datasource could not be found")
   }
+
+  if (datasource.source !== SourceName.MINIO) {
+    ctx.throw(400, "The specified datasource must be an object store")
+  }
+  await authorizeS3Upload({ ...ctx.request.body, ctx, datasourceId: ctx.params.datasourceId })
 
   // Determine type of datasource and generate signed URL
   let signedUrl
@@ -351,7 +361,7 @@ export const getSignedUploadURL = async (
     const params = { Bucket: bucket, Key: key }
     signedUrl = await getSignedUrl(s3, new PutObjectCommand(params))
     if (endpoint) {
-      publicUrl = `${endpoint}/${bucket}/${key}`
+      publicUrl = `${endpoint.replace(/\/$/, "")}/${encodeURIComponent(bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`
     } else {
       throw Error("You must provide an endpoint.")
     }
@@ -362,8 +372,9 @@ export const getSignedUploadURL = async (
   ctx.body = { signedUrl, publicUrl }
 }
 
-export const uploadExternalFile = async (ctx: Ctx) => {
+export const uploadExternalFile = async (ctx: UserCtx) => {
   const { datasourceId } = ctx.params
+  await authorizeS3Upload({ ...ctx.request.body, ctx, datasourceId })
   const file = ctx.request?.files?.file
   let { bucket, key, compress } = ctx.request?.body || {}
 
@@ -383,6 +394,9 @@ export const uploadExternalFile = async (ctx: Ctx) => {
     throw new BadRequestError("The specified datasource could not be found")
   }
 
+  if (datasource.source !== SourceName.MINIO) {
+    ctx.throw(400, "The specified datasource must be an object store")
+  }
   const awsRegion = (datasource?.config?.region || "eu-west-1") as string
   let endpoint = datasource?.config?.endpoint
   const port = datasource?.config?.port
@@ -428,6 +442,9 @@ export const uploadExternalFile = async (ctx: Ctx) => {
     uploadKey = key.replace(/\.[^.]+$/, ".avif")
   }
 
+  if (uploadKey !== key) {
+    await authorizeS3Upload({ ...ctx.request.body, ctx, datasourceId, key: uploadKey })
+  }
   await s3.send(
     new PutObjectCommand({
       Bucket: bucket,

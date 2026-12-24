@@ -42,10 +42,6 @@ const typeOptions = [
     value: FieldType.ARRAY,
   },
   {
-    label: "Barcode/QR",
-    value: FieldType.BARCODEQR,
-  },
-  {
     label: "Long Form Text",
     value: FieldType.LONGFORM,
   },

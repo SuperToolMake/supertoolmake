@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26.15.1-bookworm-slim
 
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-check="scripts/watchtower-hooks/pre-check.sh"
 LABEL com.centurylinklabs.watchtower.lifecycle.pre-update="scripts/watchtower-hooks/pre-update.sh"
@@ -11,10 +11,11 @@ ENV PORT=4001
 ENV COUCH_DB_URL=https://couchdb.budi.live:5984
 ENV BUDIBASE_ENVIRONMENT=PRODUCTION
 ENV SERVICE=app-service
-ENV ACCOUNT_PORTAL_URL=https://account.budibase.app
 ENV TOP_LEVEL_PATH=/
 
-RUN yarn global add pm2
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install --global corepack@0.37.0 pm2 && corepack enable
 
 WORKDIR /
 
@@ -23,17 +24,20 @@ RUN chmod +x ./scripts/removeWorkspaceDependencies.sh
 
 WORKDIR /app
 COPY packages/server/package.json .
-COPY packages/server/dist/yarn.lock .
+COPY yarn.lock .yarnrc.yml ./
+COPY package.json /tmp/root-package.json
 
 COPY scripts/removeWorkspaceDependencies.sh scripts/removeWorkspaceDependencies.sh
 RUN chmod +x ./scripts/removeWorkspaceDependencies.sh
-RUN ./scripts/removeWorkspaceDependencies.sh package.json
+RUN jq --slurpfile root /tmp/root-package.json \
+    '.packageManager = $root[0].packageManager | .resolutions = $root[0].resolutions' \
+    package.json > temp.json && mv temp.json package.json \
+    && ./scripts/removeWorkspaceDependencies.sh package.json
 
 # Install yarn packages with caching
 ARG TARGETPLATFORM
-RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production \
-    && yarn cache clean \
-    && apk del g++ make python3 jq \
+RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cache/yarn,sharing=locked \
+    CXXFLAGS="-std=c++20" YARN_GLOBAL_FOLDER=/var/cache/yarn yarn workspaces focus --all --production \
     && rm -rf /tmp/* /root/.node-gyp /usr/local/lib/node_modules/npm/node_modules/node-gyp
 
 COPY packages/server/dist/ dist/

@@ -7,7 +7,6 @@ export enum Header {
   LICENSE_KEY = "x-budibase-license-key",
   API_VER = "x-budibase-api-version",
   WORKSPACE_ID = "x-budibase-app-id",
-  SESSION_ID = "x-budibase-session-id",
   CLIENT = "x-budibase-client",
   TYPE = "x-budibase-type",
   PREVIEW_ROLE = "x-budibase-role",
@@ -19,6 +18,5 @@ export enum Header {
   TOKEN = "x-budibase-token",
   CSRF_TOKEN = "x-csrf-token",
   AUTHORIZATION = "authorization",
-  MIGRATING_APP = "x-budibase-migrating-app",
   COOKIE = "cookie",
 }

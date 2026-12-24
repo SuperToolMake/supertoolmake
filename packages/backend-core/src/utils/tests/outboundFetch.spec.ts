@@ -1,7 +1,7 @@
 import fetch, { Headers } from "node-fetch"
 import { generator } from "../../../tests"
 import { isBlacklisted, resolveAddress } from "../../blacklist"
-import { createPinnedLookup, fetchWithBlacklist } from "../outboundFetch"
+import { createPinnedLookup, fetchWithBlacklist, resolveSafeHostIp } from "../outboundFetch"
 
 // Expose the real Headers class so the redirect header-stripping logic works
 jest.mock("node-fetch", () => {
@@ -33,6 +33,33 @@ describe("outboundFetch", () => {
       "URL is blocked or could not be resolved safely."
     )
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  describe("database host resolution", () => {
+    it("rejects URL-like and socket-path host values", async () => {
+      await expect(resolveSafeHostIp("http://example.com")).rejects.toThrow(
+        "Host is blocked or could not be resolved safely."
+      )
+      await expect(resolveSafeHostIp("/tmp/mysql.sock")).rejects.toThrow(
+        "Host is blocked or could not be resolved safely."
+      )
+    })
+
+    it("rejects a host if any resolved address is blocked", async () => {
+      resolveAddressMock.mockResolvedValue(["203.0.113.10", "127.0.0.1"])
+      isBlacklistedMock.mockImplementation(async (address) => address === "127.0.0.1")
+
+      await expect(resolveSafeHostIp("db.example.com")).rejects.toThrow(
+        "Host is blocked or could not be resolved safely."
+      )
+    })
+
+    it("returns a checked address for a public host", async () => {
+      resolveAddressMock.mockResolvedValue(["2001:db8::1", "203.0.113.10"])
+      isBlacklistedMock.mockResolvedValue(false)
+
+      await expect(resolveSafeHostIp("db.example.com")).resolves.toBe("203.0.113.10")
+    })
   })
 
   it("rejects unsupported schemes", async () => {

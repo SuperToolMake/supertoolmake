@@ -18,10 +18,10 @@ import { EmailUnavailableError, HTTPError } from "../errors"
 import * as platform from "../platform"
 import { validatePassword } from "../security"
 import * as sessions from "../security/sessions"
-import { hash } from "../utils"
+import { compare, hash } from "../utils"
 import { getFirstPlatformUser, getPlatformUsers, searchExistingEmails } from "./lookup"
 import * as usersCore from "./users"
-import { creatorsInList, isAdmin, isCreatorAsync, validateUniqueUser } from "./utils"
+import { creatorsInList, isAdmin, isCreatorAsync } from "./utils"
 
 type CreateAdminUserOpts = {
   password?: string
@@ -72,8 +72,19 @@ export class UserDB {
       opts.requirePassword = false
     }
 
+    const passwordChanged = !!password && password !== dbUser?.password
+    if (dbUser?.forceResetPassword && user.forceResetPassword === false) {
+      const isCurrentPassword =
+        passwordChanged && password && dbUser.password
+          ? await compare(password, dbUser.password)
+          : false
+      if (!passwordChanged || isCurrentPassword) {
+        throw new HTTPError("A new password must be supplied when completing a forced reset.", 400)
+      }
+    }
+
     let hashedPassword
-    if (password && password !== dbUser?.password) {
+    if (passwordChanged) {
       if (await UserDB.isPreventPasswordActions(user)) {
         throw new HTTPError("Password change is disabled for this user", 400)
       }
@@ -150,6 +161,9 @@ export class UserDB {
    * Gets a user by ID from the global database, based on the current tenancy.
    */
   static async getUser(userId: string) {
+    if (!userId.startsWith(`${dbUtils.DocumentType.USER}${dbUtils.SEPARATOR}`)) {
+      throw new HTTPError("User not found", 404)
+    }
     const user = await usersCore.getById(userId)
     if (user) {
       delete user.password
@@ -191,10 +205,11 @@ export class UserDB {
           throw new Error("Email address cannot be changed")
         }
       } catch (e: any) {
-        if (e.status === 404) {
-          // do nothing, save this new user with the id specified - required for SSO auth
-        } else {
+        if (e.status !== 404) {
           throw e
+        }
+        if (!opts.allowSsoProviderUserId) {
+          throw new Error("User ID cannot be supplied when creating a user")
         }
       }
     }
@@ -212,15 +227,6 @@ export class UserDB {
     }
 
     const addUsers = async () => {
-      const isNewUser = !dbUser
-      const isEmailChanging = Boolean(email) && dbUser?.email != null && dbUser.email !== email
-      const shouldValidateUniqueUser =
-        !opts.isAccountHolder && Boolean(email) && (isNewUser || isEmailChanging)
-
-      if (shouldValidateUniqueUser) {
-        await validateUniqueUser(email, tenantId)
-      }
-
       let builtUser = await UserDB.buildUser(user, opts, tenantId, dbUser)
       // don't allow a user to update its own roles/perms
       if (opts.currentUserId && opts.currentUserId === dbUser?._id) {
@@ -274,6 +280,13 @@ export class UserDB {
       const userExists = existingEmails.includes(newUser.email.toLowerCase())
       if (duplicateUser || userExists) {
         unsuccessful.push({ email: newUser.email, reason: `Unavailable` })
+        continue
+      }
+      if (newUser._id) {
+        unsuccessful.push({
+          email: newUser.email,
+          reason: "User ID cannot be supplied when creating a user",
+        })
         continue
       }
       newUsers.push(newUser)

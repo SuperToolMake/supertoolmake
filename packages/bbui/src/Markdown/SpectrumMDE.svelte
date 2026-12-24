@@ -1,7 +1,9 @@
 <script lang="ts">
 import type EasyMDE from "easymde"
 import "easymde/dist/easymde.min.css"
+import { sanitizeMarkdownHtml } from "./renderMarkdown"
 import { onDestroy, onMount } from "svelte"
+import { getCustomToolbarIconNames, useLocalToolbarIcons } from "./toolbarIcons"
 
 export let height: string | null = null
 export let scroll: boolean = true
@@ -24,7 +26,13 @@ onMount(async () => {
     maxHeight: scroll ? height : undefined,
     minHeight: scroll ? undefined : height,
     ...easyMDEOptions,
+    renderingConfig: {
+      ...easyMDEOptions?.renderingConfig,
+      sanitizerFunction: sanitizeMarkdownHtml,
+    },
+    autoDownloadFontAwesome: false,
   })
+  useLocalToolbarIcons(mde, getCustomToolbarIconNames(easyMDEOptions))
 })
 
 onDestroy(() => {

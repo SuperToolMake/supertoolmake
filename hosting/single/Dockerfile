@@ -1,15 +1,29 @@
+# syntax=docker/dockerfile:1
 ARG BASEIMG=apache/couchdb:3.5.1
-FROM node:22-slim AS build
+
+FROM node:26.15.1-bookworm-slim AS yarn
+RUN npm install --global corepack@0.37.0 pm2 && corepack enable
+
+# Validate the full workspace lockfile before pruning the production manifests
+FROM yarn AS lockfile
+WORKDIR /app
+COPY package.json yarn.lock .yarnrc.yml ./
+COPY lerna.json .
+COPY --parents packages/*/package.json ./
+ARG TARGETPLATFORM
+RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cache/yarn,sharing=locked \
+    YARN_GLOBAL_FOLDER=/var/cache/yarn yarn install --immutable --mode=skip-build
+
+FROM yarn AS build
 
 # Install node-gyp dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make python3 jq
 
 # Copy and install dependencies
 WORKDIR /app
-COPY package.json .
-COPY yarn.lock .
+COPY package.json .yarnrc.yml ./
+COPY --from=lockfile /app/yarn.lock .
 COPY lerna.json .
-COPY .yarnrc .
 
 COPY packages/server/package.json packages/server/package.json
 COPY packages/worker/package.json packages/worker/package.json
@@ -23,7 +37,8 @@ RUN ./scripts/removeWorkspaceDependencies.sh packages/worker/package.json
 RUN jq 'del(.scripts.postinstall)' package.json > temp.json && mv temp.json package.json
 RUN ./scripts/removeWorkspaceDependencies.sh package.json
 ARG TARGETPLATFORM
-RUN --mount=type=cache,target=/root/.yarn/${TARGETPLATFORM} YARN_CACHE_FOLDER=/root/.yarn/${TARGETPLATFORM} yarn install --production --frozen-lockfile
+RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cache/yarn,sharing=locked \
+    CXXFLAGS="-std=c++20" YARN_GLOBAL_FOLDER=/var/cache/yarn yarn workspaces focus --all --production
 
 # Copy the actual code
 COPY packages/server/dist packages/server/dist
@@ -37,6 +52,7 @@ COPY packages/worker/pm2.config.js packages/worker/pm2.config.js
 FROM $BASEIMG AS runner
 ARG TARGETARCH
 ENV TARGETARCH=$TARGETARCH
+ENV COUCHDB_USER="" COUCHDB_PASSWORD=""
 #TARGETBUILD can be set to single (for single docker image) or aas (for azure app service)
 # e.g. docker build --build-arg TARGETBUILD=aas ....
 ARG TARGETBUILD=single
@@ -44,14 +60,11 @@ ENV TARGETBUILD=$TARGETBUILD
 
 # Install base dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends software-properties-common nginx uuid-runtime redis-server libaio1 gettext-base python3-pip python3-venv wget curl
+    apt-get install -y --no-install-recommends software-properties-common nginx uuid-runtime redis-server libatomic1 libaio1 gettext-base python3-pip python3-venv wget curl
 
-# Install Node.js 22
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y nodejs
-
-# We use pm2 in order to run multiple node processes in a single container
-RUN npm install --global pm2
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /usr/local/lib/node_modules/pm2 /usr/local/lib/node_modules/pm2
+RUN ln -s /usr/local/lib/node_modules/pm2/bin/pm2 /usr/local/bin/pm2
 
 # Setup nginx
 COPY hosting/single/nginx/nginx.conf /etc/nginx
@@ -62,7 +75,7 @@ RUN mkdir -p /var/log/nginx && \
     usermod -a -G tty www-data
 
 # Setup minio
-COPY --from=minio/minio:latest /usr/bin/minio /minio/minio
+COPY --from=cgr.dev/chainguard/minio:latest /usr/bin/minio /minio/minio
 
 # Setup redis
 COPY hosting/single/redis.conf /etc/redis/redis.conf

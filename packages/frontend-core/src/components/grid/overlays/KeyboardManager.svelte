@@ -293,7 +293,7 @@ const startEnteringValue = (key, keyCode) => {
       $focusedCellAPI.setValue(parseInt(key), { apply: false })
       $focusedCellAPI.focus()
     } else if (
-      ["string", "barcodeqr", "longform"].includes(type) &&
+      ["string", "longform"].includes(type) &&
       (keyCodeIsLetter(keyCode) || keyCodeIsNumber(keyCode))
     ) {
       // Update the value locally but don't save it yet

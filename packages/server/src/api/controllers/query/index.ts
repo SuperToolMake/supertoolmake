@@ -6,6 +6,7 @@ import {
   type CreateDatasourceRequest,
   type Datasource,
   type DeleteQueryResponse,
+  DocumentType,
   type ExecuteQueryRequest,
   type ExecuteV1QueryResponse,
   type ExecuteV2QueryResponse,
@@ -32,7 +33,6 @@ import {
   WORKSPACE_API_CONFIG_ID,
 } from "@supertoolmake/types"
 import { cloneDeep, merge } from "lodash"
-import { ObjectId } from "mongodb"
 import fetch from "node-fetch"
 import { generateQueryID } from "../../../db/utils"
 import env from "../../../environment"
@@ -40,6 +40,7 @@ import sdk from "../../../sdk"
 import { Thread, ThreadType } from "../../../threads"
 import type { QueryEvent, QueryEventParameters } from "../../../threads/definitions"
 import { invalidateCachedVariable } from "../../../threads/utils"
+import { assertDocumentIdType } from "../../../utilities/documentId"
 import { save as saveDatasource } from "../datasource"
 import { RestImporter } from "./import"
 import { mergePreviewSchema } from "./schema"
@@ -89,13 +90,25 @@ const getDatasource = async (datasourceId: string) => {
   return result
 }
 
+function containsHandlebarsBinding(value: unknown): boolean {
+  if (typeof value === "string") {
+    return findHBSBlocks(value).length !== 0
+  }
+  if (Array.isArray(value)) {
+    return value.some(containsHandlebarsBinding)
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).some(
+      ([key, nestedValue]) =>
+        containsHandlebarsBinding(key) || containsHandlebarsBinding(nestedValue)
+    )
+  }
+  return false
+}
+
 function validateQueryInputs(parameters: QueryEventParameters) {
-  for (const entry of Object.entries(parameters)) {
-    const [key, value] = entry
-    if (typeof value !== "string") {
-      continue
-    }
-    if (findHBSBlocks(value).length !== 0) {
+  for (const [key, value] of Object.entries(parameters)) {
+    if (containsHandlebarsBinding(key) || containsHandlebarsBinding(value)) {
       throw new Error(
         `Parameter '${key}' input contains a handlebars binding - this is not allowed.`
       )
@@ -222,6 +235,10 @@ export async function save(ctx: UserCtx<SaveQueryRequest, SaveQueryResponse>) {
   const db = context.getWorkspaceDB()
   const query: Query = ctx.request.body
 
+  if (query._id) {
+    assertDocumentIdType(query._id, DocumentType.QUERY)
+  }
+
   // Validate query name
   if (!query?.name.match(ValidQueryNameRegex)) {
     ctx.throw(400, "Invalid query name")
@@ -292,6 +309,9 @@ export async function preview(ctx: UserCtx<PreviewQueryRequest, PreviewQueryResp
   const queryId = ctx.request.body.queryId
   // the body contains the makings of a query, which has not been saved yet
   const query: Query = ctx.request.body
+  if (queryId) {
+    assertDocumentIdType(queryId, DocumentType.QUERY)
+  }
   // hasn't been saved, new query
   if (!(queryId || query._id)) {
     query.nullDefaultSupport = true
@@ -336,8 +356,6 @@ export async function preview(ctx: UserCtx<PreviewQueryRequest, PreviewQueryResp
             } else {
               fieldMetadata = makeQuerySchema(FieldType.ARRAY, key)
             }
-          } else if (field instanceof ObjectId) {
-            fieldMetadata = makeQuerySchema(FieldType.STRING, key)
           } else {
             fieldMetadata = makeQuerySchema(FieldType.JSON, key)
           }
@@ -445,6 +463,7 @@ async function execute(
   ctx: UserCtx<ExecuteQueryRequest, ExecuteV2QueryResponse | ExecuteV1QueryResponse>,
   opts = { rowsOnly: false, isAutomation: false }
 ) {
+  assertDocumentIdType(ctx.params.queryId, DocumentType.QUERY)
   const db = context.getWorkspaceDB()
 
   const query = await db.get<Query>(ctx.params.queryId)
@@ -549,6 +568,7 @@ const removeDynamicVariables = async (queryId: string) => {
 export async function destroy(ctx: UserCtx<void, DeleteQueryResponse>) {
   const db = context.getWorkspaceDB()
   const queryId = ctx.params.queryId as string
+  assertDocumentIdType(queryId, DocumentType.QUERY)
   await removeDynamicVariables(queryId)
   await db.remove(ctx.params.queryId, ctx.params.revId)
   ctx.body = { message: `Query deleted.` }

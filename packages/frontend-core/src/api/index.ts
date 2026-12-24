@@ -1,4 +1,3 @@
-import { Helpers } from "@supertoolmake/bbui"
 import { Header } from "@supertoolmake/shared-core"
 import { ApiVersion } from "../constants"
 import { buildAppEndpoints } from "./app"
@@ -10,7 +9,6 @@ import { buildDatasourceEndpoints } from "./datasources"
 import { buildDeploymentEndpoints } from "./deploy"
 import { buildLayoutEndpoints } from "./layouts"
 import { buildLogsEndpoints } from "./logs"
-import { buildMigrationEndpoints } from "./migrations"
 import { buildNavigationEndpoints } from "./navigation"
 import { buildOAuth2Endpoints } from "./oauth2"
 import { buildOtherEndpoints } from "./other"
@@ -41,14 +39,6 @@ import { buildWorkspaceAppEndpoints } from "./workspaceApps"
 import { buildWorkspaceFavouriteEndpoints } from "./workspaceFavourites"
 
 export type { APIClient } from "./types"
-
-/**
- * Random identifier to uniquely identify a session in a tab. This is
- * used to determine the originator of calls to the API, which is in
- * turn used to determine who caused a websocket message to be sent, so
- * that we can ignore events caused by ourselves.
- */
-export const APISessionID = Helpers.uuid()
 
 /**
  * Constructs an API client with the provided configuration.
@@ -124,7 +114,6 @@ export const createAPIClient = (config: APIClientConfig = {}): APIClient => {
 
     // Build headers
     const headers: Headers = { Accept: "application/json" }
-    headers[Header.SESSION_ID] = APISessionID
     if (!external) {
       headers[Header.API_VER] = ApiVersion
     }
@@ -161,7 +150,6 @@ export const createAPIClient = (config: APIClientConfig = {}): APIClient => {
 
     // Handle response
     if (response.status >= 200 && response.status < 400) {
-      handleMigrations(response)
       try {
         if (response.status === 204) {
           return undefined as ResponseT
@@ -177,17 +165,6 @@ export const createAPIClient = (config: APIClientConfig = {}): APIClient => {
     } else {
       delete cache[url]
       throw await makeErrorFromResponse(response, method, suppressErrors)
-    }
-  }
-
-  const handleMigrations = (response: Response) => {
-    if (!config.onMigrationDetected) {
-      return
-    }
-    const migration = response.headers.get(Header.MIGRATING_APP)
-
-    if (migration) {
-      config.onMigrationDetected(migration)
     }
   }
 
@@ -280,7 +257,6 @@ export const createAPIClient = (config: APIClientConfig = {}): APIClient => {
     ...buildSelfEndpoints(API),
     ...buildBackupEndpoints(API),
     ...buildLogsEndpoints(API),
-    ...buildMigrationEndpoints(API),
     deployment: buildDeploymentEndpoints(API),
     oauth2: buildOAuth2Endpoints(API),
     navigation: buildNavigationEndpoints(API),

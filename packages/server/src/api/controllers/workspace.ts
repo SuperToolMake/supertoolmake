@@ -5,6 +5,7 @@ import {
   db as dbCore,
   docIds,
   env as envCore,
+  locks,
   objectStore,
   roles,
   tenancy,
@@ -17,8 +18,6 @@ import {
   type CreateWorkspaceRequest,
   type CreateWorkspaceResponse,
   type Database,
-  type DuplicateWorkspaceRequest,
-  type DuplicateWorkspaceResponse,
   type FetchAppDefinitionResponse,
   type FetchAppPackageResponse,
   type FetchPublishedAppsResponse,
@@ -27,10 +26,13 @@ import {
   type ImportToUpdateWorkspaceRequest,
   type ImportToUpdateWorkspaceResponse,
   type Layout,
+  LockName,
+  LockType,
   type OnboardingWorkspaceRequest,
   type RevertAppClientResponse,
   type Row,
   type Screen,
+  SEPARATOR,
   type SyncWorkspaceResponse,
   type UnpublishWorkspaceResponse,
   type UpdateAppClientResponse,
@@ -65,7 +67,6 @@ import {
 } from "../../utilities/fileSystem"
 import { getGlobalUser } from "../../utilities/global"
 import { doesUserHaveLock } from "../../utilities/redis"
-import { builderSocket } from "../../websockets"
 
 const DEFAULT_WORKSPACE_NAME = "Workspace"
 
@@ -100,7 +101,7 @@ function checkWorkspaceName(
   name: string,
   currentWorkspaceId?: string
 ) {
-  // TODO: Replace with Joi
+  // TODO: Move this validation to the request schema
   if (!name) {
     ctx.throw(400, "Name is required")
   }
@@ -317,7 +318,7 @@ export async function fetchAppPackage(ctx: UserCtx<void, FetchAppPackageResponse
   const clientCacheKey = await objectStore.getClientCacheKey(application.version)
 
   ctx.body = {
-    application,
+    application: { ...application, snippets: isBuilder ? application.snippets : undefined },
     screens,
     layouts,
     clientLibPath,
@@ -365,15 +366,9 @@ async function performWorkspaceCreate(
       path: filePath,
       password: encryptionPassword,
     }
-  } else if (typeof body.file?.path === "string") {
-    instanceConfig.file = {
-      path: body.file?.path,
-    }
   }
 
-  const tenantId = tenancy.getTenantId()
-  const opts = tenantId !== "default" ? { tenantId, random: true } : undefined
-  const workspaceId = getDevWorkspaceID(generateWorkspaceID(opts))
+  const workspaceId = getDevWorkspaceID(generateWorkspaceID())
 
   return await context.doInWorkspaceContext(workspaceId, async () => {
     const instance = await createInstance(workspaceId)
@@ -558,7 +553,7 @@ async function updateUserColumns(appId: string, db: Database, toUserId: string) 
 }
 
 async function workspacePostCreate(
-  ctx: UserCtx<CreateWorkspaceRequest, Workspace>,
+  ctx: UserCtx<CreateWorkspaceRequest | OnboardingWorkspaceRequest, Workspace>,
   workspace: Workspace
 ) {
   // If the user is a creator, we need to give them access to the new app
@@ -569,11 +564,36 @@ async function workspacePostCreate(
   }
 }
 
-export async function create(ctx: UserCtx<CreateWorkspaceRequest, CreateWorkspaceResponse>) {
+export async function createWorkspace(
+  ctx: UserCtx<CreateWorkspaceRequest | OnboardingWorkspaceRequest, CreateWorkspaceResponse>
+): Promise<void> {
   const newApplication = await performWorkspaceCreate(ctx)
   await workspacePostCreate(ctx, newApplication)
   await cache.bustCache(cache.CacheKey.CHECKLIST)
   ctx.body = newApplication
+}
+
+export async function create(
+  ctx: UserCtx<CreateWorkspaceRequest | OnboardingWorkspaceRequest, CreateWorkspaceResponse>
+) {
+  await locks.doWithLock(
+    {
+      name: LockName.WORKSPACE_CREATION,
+      type: LockType.AUTO_EXTEND,
+      systemLock: true,
+    },
+    async () => {
+      const workspacePrefix = `${DocumentType.WORKSPACE}${SEPARATOR}`
+      const existingWorkspaceIds = (await dbCore.getAllDbs()).filter((databaseName: string) =>
+        databaseName.startsWith(workspacePrefix)
+      )
+      if (existingWorkspaceIds.length) {
+        ctx.throw(409, "Only one workspace is supported")
+      }
+
+      await createWorkspace(ctx)
+    }
+  )
 }
 
 export async function find(ctx: UserCtx) {
@@ -600,17 +620,6 @@ export async function update(ctx: UserCtx<UpdateWorkspaceRequest, UpdateWorkspac
 
   const app = await updateWorkspacePackage(ctx.request.body, ctx.params.appId)
   ctx.body = app
-  builderSocket?.emitAppMetadataUpdate(ctx, {
-    theme: app.theme,
-    customTheme: app.customTheme,
-    navigation: app.navigation,
-    name: app.name,
-    url: app.url,
-    icon: app.icon,
-    automations: {
-      chainAutomations: app.automations?.chainAutomations,
-    },
-  })
 }
 
 export async function updateClient(ctx: UserCtx<void, UpdateAppClientResponse>) {
@@ -697,7 +706,6 @@ export async function unpublish(ctx: UserCtx<void, UnpublishWorkspaceResponse>) 
     return ctx.throw(400, "Workspace has not been published.")
   }
   await unpublishWorkspace()
-  builderSocket?.emitAppUnpublish(ctx)
   ctx.body = { message: "Workspace unpublished." }
 }
 
@@ -738,61 +746,6 @@ export async function importToWorkspace(
     ctx.throw(500, `Unable to perform update, please retry - ${err?.message || err}`)
   }
   ctx.body = { message: "workspace updated" }
-}
-
-/**
- * Create a copy of the latest dev application.
- * Performs an export of the app, then imports from the export dir path
- */
-export async function duplicateWorkspace(
-  ctx: UserCtx<DuplicateWorkspaceRequest, DuplicateWorkspaceResponse>
-) {
-  const { name: appName, url: possibleUrl } = ctx.request.body
-  const { appId: sourceAppId } = ctx.params
-  const [workspace] = await dbCore.getWorkspacesByIDs([sourceAppId])
-
-  if (!workspace) {
-    ctx.throw(404, "Source app not found")
-  }
-
-  const workspaces = await dbCore.getAllWorkspaces({
-    dev: true,
-  })
-
-  checkWorkspaceName(ctx, workspaces, appName)
-  const url = sdk.workspaces.getAppUrl({ name: appName, url: possibleUrl })
-  checkWorkspaceUrl(ctx, workspaces, url)
-
-  const createRequestBody: CreateWorkspaceRequest = {
-    name: appName,
-    url: possibleUrl,
-    useTemplate: "true",
-  }
-
-  // Build a new request
-  const createRequest = {
-    roleId: ctx.roleId,
-    user: {
-      ...ctx.user,
-      _id: dbCore.getGlobalIDFromUserMetadataID(ctx.user._id || ""),
-    },
-    request: {
-      body: createRequestBody,
-    },
-  } as UserCtx<CreateWorkspaceRequest, Workspace>
-
-  // Build the new application
-  await create(createRequest)
-  const { body: newApplication } = createRequest
-
-  if (!newApplication) {
-    ctx.throw(500, "There was a problem duplicating the application")
-  }
-
-  ctx.body = {
-    duplicateAppId: newApplication?.appId,
-    sourceAppId,
-  }
 }
 
 export async function updateWorkspacePackage(

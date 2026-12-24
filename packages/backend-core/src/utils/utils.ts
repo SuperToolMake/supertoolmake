@@ -1,37 +1,22 @@
-import { type Ctx, TenantResolutionStrategy, type Workspace } from "@supertoolmake/types"
+import type { Ctx, Workspace } from "@supertoolmake/types"
 import type { SetOption } from "cookies"
 import jwt, { type Secret } from "jsonwebtoken"
 import { DocumentType, Header, MAX_VALID_DATE, SEPARATOR } from "../constants"
 import * as context from "../context"
 import { getAllWorkspaces } from "../db"
 import env from "../environment"
-import * as tenancy from "../tenancy"
 
 const WORKSPACE_PREFIX = DocumentType.WORKSPACE + SEPARATOR
 const PROD_APP_PREFIX = "/app/"
 
-async function resolveAppUrl(ctx: Ctx) {
-  const workspaceUrl = ctx.path.split("/")[2]
-  const possibleUrl = `/${workspaceUrl.toLowerCase()}`
+async function resolveDefaultWorkspaceId() {
+  const tenantId: string | undefined = context.getTenantId()
 
-  let tenantId: string | undefined = context.getTenantId()
-  if (!env.isDev() && env.MULTI_TENANCY) {
-    // always use the tenant id from the subdomain in multi tenancy
-    // this ensures the logged-in user tenant id doesn't overwrite
-    // e.g. in the case of viewing a public app while already logged-in to another tenant
-    tenantId = tenancy.getTenantIDFromCtx(ctx, {
-      includeStrategies: [TenantResolutionStrategy.SUBDOMAIN],
-    })
-  }
-
-  // search prod apps for an url that matches
   const workspaces: Workspace[] = await context.doInTenant(tenantId, () =>
     getAllWorkspaces({ dev: false })
   )
-  const workspace = workspaces.filter((a) => a.url && a.url.toLowerCase() === possibleUrl)[0]
-
-  // Multi-workspace functionality has been removed, so assume a default
-  return workspace?.appId ? workspace.appId : "app_workspace"
+  const [defaultWorkspace] = workspaces
+  return defaultWorkspace?.appId
 }
 
 export function isServingApp(ctx: Ctx) {
@@ -116,7 +101,7 @@ export async function getWorkspaceIdFromCtx(ctx: Ctx) {
   const isBuilderPreview = isBuilderPreviewUrl(ctx.path)
   const isViewingProdApp = ctx.path.startsWith(PROD_APP_PREFIX) && !isBuilderPreview
   if (isViewingProdApp) {
-    setWorkspaceIdIfValid(await resolveAppUrl(ctx))
+    setWorkspaceIdIfValid(await resolveDefaultWorkspaceId())
   }
 
   return workspaceId

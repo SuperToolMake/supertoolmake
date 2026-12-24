@@ -53,14 +53,6 @@ const typeOptions = {
       constraints: FIELDS.ARRAY.constraints,
     },
   },
-  [FIELDS.BARCODEQR.type]: {
-    label: "Barcode/QR",
-    value: FIELDS.BARCODEQR.type,
-    config: {
-      type: FIELDS.BARCODEQR.type,
-      constraints: FIELDS.BARCODEQR.constraints,
-    },
-  },
   [FIELDS.LONGFORM.type]: {
     label: "Long Form Text",
     value: FIELDS.LONGFORM.type,

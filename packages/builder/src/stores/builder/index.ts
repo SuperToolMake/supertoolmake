@@ -30,7 +30,6 @@ import { snippets } from "./snippets"
 import { sortedIntegrations } from "./sortedIntegrations"
 import { tables } from "./tables"
 import { themeStore } from "./theme"
-import { isOnlyUser, userSelectedResourceMap, userStore } from "./users"
 import { workspaceApis } from "./workspaceApis"
 import { workspaceAppStore } from "./workspaceApps"
 import { workspaceDeploymentStore } from "./workspaceDeployment"
@@ -51,7 +50,6 @@ export {
   deploymentStore,
   hoverStore,
   integrations,
-  isOnlyUser,
   layoutStore,
   navigationStore,
   oauth2,
@@ -71,8 +69,6 @@ export {
   sortedScreens,
   tables,
   themeStore,
-  userSelectedResourceMap,
-  userStore,
   workspaceApis,
   workspaceAppStore,
   workspaceDeploymentStore,

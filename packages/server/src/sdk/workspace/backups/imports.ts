@@ -2,13 +2,12 @@ import { randomUUID as uuid } from "node:crypto"
 import fs from "node:fs"
 import fsp from "node:fs/promises"
 import { join } from "node:path"
-import { db as dbCore, encryption, objectStore } from "@supertoolmake/backend-core"
+import { BadRequestError, db as dbCore, encryption, objectStore } from "@supertoolmake/backend-core"
 import { utils } from "@supertoolmake/shared-core"
 import type { Database } from "@supertoolmake/types"
-import * as tar from "tar"
 import { ObjectStoreBuckets } from "../../../constants"
 import { budibaseTempDir } from "../../../utilities/budibaseDir"
-import { downloadTemplate } from "../../../utilities/fileSystem"
+import { downloadTemplate, extractTarball } from "../../../utilities/fileSystem"
 import { ATTACHMENT_DIRECTORY, DB_EXPORT_FILE, GLOBAL_DB_EXPORT_FILE } from "./constants"
 
 type TemplateType = {
@@ -44,10 +43,7 @@ export async function untarFile(file: { path: string }) {
   const tmpPath = join(budibaseTempDir(), uuid())
   await fsp.mkdir(tmpPath)
   // extract the tarball
-  await tar.extract({
-    cwd: tmpPath,
-    file: file.path,
-  })
+  await extractTarball(file.path, tmpPath)
   return tmpPath
 }
 
@@ -70,9 +66,11 @@ async function decryptFiles(path: string, password: string) {
     }
 
     await processDirectory(path)
-  } catch (err: any) {
-    if (err.message === "incorrect header check") {
-      throw new Error("File cannot be imported")
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "Z_DATA_ERROR") {
+      throw new BadRequestError(
+        "Workspace could not be decrypted. Check your password and try again."
+      )
     }
     throw err
   }
@@ -100,7 +98,7 @@ export async function importWorkspace(workspaceId: string, db: Database, templat
     const contents = await fsp.readdir(tmpPath)
     const stillEncrypted = Boolean(contents.find((name) => name.endsWith(".enc")))
     if (stillEncrypted) {
-      throw new Error("Files are encrypted but no password has been supplied.")
+      throw new BadRequestError("Files are encrypted but no password has been supplied.")
     }
     const isInvalid = !contents.find((name) => name === DB_EXPORT_FILE)
     if (isInvalid) {

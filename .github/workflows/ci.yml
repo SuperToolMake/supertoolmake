@@ -37,12 +37,35 @@ jobs:
         with:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
-      - run: yarn --frozen-lockfile
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - run: yarn lint
 
   audit:
@@ -53,13 +76,36 @@ jobs:
         with:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
-      - run: yarn --frozen-lockfile
-      - name: Run audit-ci
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+      - name: Audit dependencies for critical vulnerabilities
         run: yarn security:audit
 
   build:
@@ -71,16 +117,45 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
           fetch-depth: 0
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
-      - run: yarn --frozen-lockfile
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       # Run build all the projects
       - name: Build
         run: yarn build
+      - name: Check client assets for the server image
+        run: |
+          test -s packages/server/client/budibase-client.js
+          test -s packages/server/client/manifest.json
+          test -s packages/server/client/package.json
+          diff -qr packages/client/dist/chunks packages/server/client/chunks
       # Check the types of the projects built via esbuild
       - name: Check types
         run: |
@@ -100,11 +175,10 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
           fetch-depth: 0
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
+          node-version-file: .nvmrc
       - name: Pull testcontainers images
         run: |
           docker pull testcontainers/ryuk:0.5.1 &
@@ -113,15 +187,39 @@ jobs:
 
           wait $(jobs -p)
 
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            yarn test -- --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix --since=${{ env.NX_BASE_BRANCH }}
-            yarn test -- --scope=@supertoolmake/builder --scope=@supertoolmake/client --since=${{ env.NX_BASE_BRANCH }}
+            yarn test --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix --since=${{ env.NX_BASE_BRANCH }}
+            yarn test --scope=@supertoolmake/builder --scope=@supertoolmake/client --since=${{ env.NX_BASE_BRANCH }}
           else
-            yarn test -- --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix
-            yarn test -- --scope=@supertoolmake/builder --scope=@supertoolmake/client --no-prefix
+            yarn test --ignore=@supertoolmake/worker --ignore=@supertoolmake/server --ignore=@supertoolmake/builder --ignore=@supertoolmake/upgrade-tests --ignore=@supertoolmake/client --ignore=@supertoolmake/frontend-core --ignore=@supertoolmake/backend-core --no-prefix
+            yarn test --scope=@supertoolmake/builder --scope=@supertoolmake/client --no-prefix
           fi
 
   test-worker:
@@ -134,16 +232,39 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
           fetch-depth: 0
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
-      - run: yarn --frozen-lockfile
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - name: Test worker
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            AFFECTED=$(yarn --silent nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/worker)
+            AFFECTED=$(yarn nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/worker)
             if [ -z "$AFFECTED" ]; then
               echo "No affected tests to run"
               exit 0
@@ -163,7 +284,6 @@ jobs:
             mysql,
             postgres,
             postgres_legacy,
-            mongodb,
             mariadb,
             none,
           ]
@@ -175,11 +295,10 @@ jobs:
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
           fetch-depth: 0
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
+          node-version-file: .nvmrc
 
       - name: Load dotenv
         id: dotenv
@@ -195,14 +314,12 @@ jobs:
             docker pull mysql@${{ steps.dotenv.outputs.MYSQL_SHA }}
           elif [ "${{ matrix.datasource }}" == "postgres" ]; then
             docker pull postgres@${{ steps.dotenv.outputs.POSTGRES_SHA }}
-          elif [ "${{ matrix.datasource }}" == "mongodb" ]; then
-            docker pull mongo@${{ steps.dotenv.outputs.MONGODB_SHA }}
           elif [ "${{ matrix.datasource }}" == "mariadb" ]; then
             docker pull mariadb@${{ steps.dotenv.outputs.MARIADB_SHA }}
           elif [ "${{ matrix.datasource }}" == "postgres_legacy" ]; then
             docker pull postgres:9.5.25
           fi
-          docker pull minio/minio &
+          docker pull cgr.dev/chainguard/minio@${{ steps.dotenv.outputs.MINIO_SHA }} &
           docker pull redis &
           docker pull testcontainers/ryuk:0.5.1 &
           docker pull apache/couchdb:3.5.1 &
@@ -210,7 +327,31 @@ jobs:
 
           wait $(jobs -p)
 
-      - run: yarn --frozen-lockfile
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library - necessary for component tests
         run: yarn build:client
@@ -235,7 +376,7 @@ jobs:
           # DEBUG: testcontainers*
         run: |
           if ${{ env.ONLY_AFFECTED_TASKS }}; then
-            AFFECTED=$(yarn --silent nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/server)
+            AFFECTED=$(yarn nx show projects --affected -t test --base=${{ env.NX_BASE_BRANCH }} -p @supertoolmake/server)
             if [ -z "$AFFECTED" ]; then
               echo "No affected tests to run"
               exit 0
@@ -259,12 +400,35 @@ jobs:
           submodules: ${{ env.IS_OSS_CONTRIBUTOR == 'false' }}
           token: ${{ secrets.PERSONAL_ACCESS_TOKEN || github.token }}
 
-      - name: Use Node.js 22.x
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
-          cache: yarn
-      - run: yarn --frozen-lockfile
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/setup-yarn
+
+      - name: Restore hoisted node_modules cache
+        id: yarn-cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
+
+      - name: Install dependencies
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        run: yarn install --immutable
+
+      - name: Save hoisted node_modules cache
+        if: steps.yarn-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
 
       - name: Build client library
         run: yarn build:client

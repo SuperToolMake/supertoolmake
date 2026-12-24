@@ -26,7 +26,6 @@ export enum Databases {
   GENERIC_CACHE = "data_cache",
   WRITE_THROUGH = "writeThrough",
   LOCKS = "locks",
-  SOCKET_IO = "socket_io",
   BPM_EVENTS = "bpmEvents",
   DOC_WRITE_THROUGH = "docWriteThrough",
 }
@@ -42,10 +41,10 @@ export enum Databases {
  */
 export enum SelectableDatabase {
   DEFAULT = 0,
-  SOCKET_IO = 1,
+  UNUSED_1 = 1,
   RATE_LIMITING = 2,
   UNUSED_2 = 3,
-  UNUSED_3 = 4,
+  SESSIONS = 4,
   UNUSED_4 = 5,
   UNUSED_5 = 6,
   UNUSED_6 = 7,

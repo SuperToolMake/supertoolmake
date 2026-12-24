@@ -9,7 +9,6 @@ import {
   tenancy,
   users,
 } from "@supertoolmake/backend-core"
-import bson from "bson"
 import type Koa from "koa"
 import * as api from "../api"
 import env from "../environment"
@@ -18,7 +17,6 @@ import sdk from "../sdk"
 import * as fileSystem from "../utilities/fileSystem"
 import * as redis from "../utilities/redis"
 import { generateApiKey, getChecklist } from "../utilities/workerRequests"
-import { initialise as initialiseWebsockets } from "../websockets"
 
 export type State = "uninitialised" | "starting" | "ready"
 let STATE: State = "uninitialised"
@@ -60,11 +58,6 @@ export async function startup(opts: { app?: Koa; server?: Server; force?: boolea
   console.log("Initialising writethrough cache")
   cache.docWritethrough.init()
 
-  if (app && server) {
-    console.log("Initialising websockets")
-    initialiseWebsockets(app, server)
-  }
-
   // check for version updates
   console.log("Checking for version updates")
   await installation.checkInstallVersion()
@@ -85,7 +78,7 @@ export async function startup(opts: { app?: Koa; server?: Server; force?: boolea
   // the app user sync
   const bbAdminEmail = coreEnv.BB_ADMIN_USER_EMAIL,
     bbAdminPassword = coreEnv.BB_ADMIN_USER_PASSWORD
-  if (env.SELF_HOSTED && !env.MULTI_TENANCY && bbAdminEmail && bbAdminPassword) {
+  if (bbAdminEmail && bbAdminPassword) {
     console.log("Initialising admin user")
     const tenantId = tenancy.getTenantId()
     await tenancy.doInTenant(tenantId, async () => {
@@ -113,20 +106,14 @@ export async function startup(opts: { app?: Koa; server?: Server; force?: boolea
     })
   }
 
-  if (coreEnv.BSON_BUFFER_SIZE) {
-    bson.setInternalBufferSize(coreEnv.BSON_BUFFER_SIZE)
-  }
-
-  if (env.SELF_HOSTED && !env.MULTI_TENANCY) {
-    console.log("Updating client library")
-    const tenantId = tenancy.getTenantId()
-    await tenancy.doInTenant(tenantId, async () => {
-      const workspaces = await dbCore.getAllWorkspaces({})
-      for (const workspace of workspaces) {
-        await fileSystem.updateClientLibrary(workspace.appId)
-      }
-    })
-  }
+  console.log("Updating client library")
+  const tenantId = tenancy.getTenantId()
+  await tenancy.doInTenant(tenantId, async () => {
+    const workspaces = await dbCore.getAllWorkspaces({})
+    for (const workspace of workspaces) {
+      await fileSystem.updateClientLibrary(workspace.appId)
+    }
+  })
 
   console.log("Initialising JS runner")
   jsRunner.init()

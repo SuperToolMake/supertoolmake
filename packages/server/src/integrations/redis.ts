@@ -1,3 +1,4 @@
+import { utils as coreUtils } from "@supertoolmake/backend-core"
 import {
   type ConnectionInfo,
   DatasourceFeature,
@@ -96,17 +97,24 @@ const SCHEMA: Integration = {
 
 class RedisIntegration {
   private readonly config: RedisConfig
-  private client
+  private client?: Redis
 
   constructor(config: RedisConfig) {
     this.config = config
-    this.client = new Redis({
-      host: this.config.host,
-      port: this.config.port,
-      username: this.config.username,
-      password: this.config.password,
-      db: this.config.db,
-    })
+  }
+
+  private async connect(): Promise<Redis> {
+    if (!this.client) {
+      const host = await coreUtils.resolveSafeHostIp(this.config.host)
+      this.client = new Redis({
+        host,
+        port: this.config.port,
+        username: this.config.username,
+        password: this.config.password,
+        db: this.config.db,
+      })
+    }
+    return this.client
   }
 
   async testConnection() {
@@ -114,7 +122,7 @@ class RedisIntegration {
       connected: false,
     }
     try {
-      await this.client.ping()
+      await (await this.connect()).ping()
       response.connected = true
     } catch (e: any) {
       response.error = e.message as string
@@ -125,12 +133,12 @@ class RedisIntegration {
   }
 
   async disconnect() {
-    return this.client.quit()
+    return this.client?.quit()
   }
 
-  async redisContext<T>(query: () => Promise<T>) {
+  async redisContext<T>(query: (client: Redis) => Promise<T>) {
     try {
-      return await query()
+      return await query(await this.connect())
     } catch (err) {
       throw new Error(`Redis error: ${err}`)
     } finally {
@@ -139,29 +147,29 @@ class RedisIntegration {
   }
 
   async create(query: { key: string; value: string; ttl: number }) {
-    return this.redisContext(async () => {
-      const response = await this.client.set(query.key, query.value)
+    return this.redisContext(async (client) => {
+      const response = await client.set(query.key, query.value)
       if (query.ttl) {
-        await this.client.expire(query.key, query.ttl)
+        await client.expire(query.key, query.ttl)
       }
       return response
     })
   }
 
   async read(query: { key: string }) {
-    return this.redisContext(async () => {
-      return await this.client.get(query.key)
+    return this.redisContext(async (client) => {
+      return await client.get(query.key)
     })
   }
 
   async delete(query: { key: string }) {
-    return this.redisContext(async () => {
-      return await this.client.del(query.key)
+    return this.redisContext(async (client) => {
+      return await client.del(query.key)
     })
   }
 
   async command(query: { json: string }) {
-    return this.redisContext(async () => {
+    return this.redisContext(async (client) => {
       // commands split line by line
       const commands = query.json.trim().split("\n")
       const pipelineCommands = []
@@ -186,7 +194,7 @@ class RedisIntegration {
         pipelineCommands.push(tokenised)
       }
 
-      const pipeline = this.client.pipeline(pipelineCommands)
+      const pipeline = client.pipeline(pipelineCommands)
       const result = await pipeline.exec()
 
       return result?.map((output: any) => {

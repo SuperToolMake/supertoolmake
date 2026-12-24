@@ -1,25 +1,29 @@
-import { cache, context, db as dbCore, roles, tenancy, users } from "@supertoolmake/backend-core"
+import {
+  cache,
+  context,
+  db as dbCore,
+  HTTPError,
+  roles,
+  tenancy,
+  users,
+} from "@supertoolmake/backend-core"
 import type { ContextUser, User, UserCtx } from "@supertoolmake/types"
 import cloneDeep from "lodash/cloneDeep"
 import { getGlobalIDFromUserMetadataID } from "../db/utils"
-import env from "../environment"
 import { stripSensitiveUserFields } from "./sensitiveUserFields"
 
 export async function processUser(user: ContextUser, opts: { appId?: string } = {}) {
-  if (!user?.roles) {
+  if (!user) {
     return user
   }
   user = cloneDeep(user)
   stripSensitiveUserFields(user)
+  if (!user.roles) {
+    return user
+  }
   const workspaceId = opts.appId || context.getWorkspaceId()
   if (!workspaceId) {
     throw new Error("Unable to process user without app ID")
-  }
-  // if in a multi-tenancy environment and in wrong tenant make sure roles are never updated
-  if (env.MULTI_TENANCY && workspaceId && !tenancy.isUserInWorkspaceTenant(workspaceId, user)) {
-    user = users.removePortalUserPermissions(user)
-    user.roleId = roles.BUILTIN_ROLE_IDS.PUBLIC
-    return user
   }
   // builders are always admins within the app
   if (users.isBuilder(user, workspaceId)) {
@@ -49,7 +53,11 @@ export async function getCachedSelf(ctx: UserCtx, appId: string): Promise<Contex
 
 export async function getRawGlobalUser(userId: string): Promise<User> {
   const db = tenancy.getGlobalDB()
-  return db.get<User>(getGlobalIDFromUserMetadataID(userId))
+  const globalId = getGlobalIDFromUserMetadataID(userId)
+  if (!globalId.startsWith(`${dbCore.DocumentType.USER}${dbCore.SEPARATOR}`)) {
+    throw new HTTPError("User not found", 404)
+  }
+  return db.get<User>(globalId)
 }
 
 export async function getGlobalUser(userId: string): Promise<ContextUser> {

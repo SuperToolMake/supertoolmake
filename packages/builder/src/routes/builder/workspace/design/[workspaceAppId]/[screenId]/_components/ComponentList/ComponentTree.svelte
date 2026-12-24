@@ -5,7 +5,6 @@ import type { Component } from "@supertoolmake/types"
 import {
   selectedScreen,
   componentStore,
-  userSelectedResourceMap,
   selectedComponent,
   hoverStore,
   componentTreeNodesStore,
@@ -212,7 +211,6 @@ const commitRename = async (component: ComponentWithId) => {
         selected={$componentStore.selectedComponentId === component._id}
         {opened}
         highlighted={isChildOfSelectedComponent(component)}
-        selectedBy={$userSelectedResourceMap[component._id]}
       >
         <svelte:fragment slot="text">
           {#if renamingId === component._id}

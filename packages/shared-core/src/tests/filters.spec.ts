@@ -1,11 +1,13 @@
 import {
+  ArrayOperator,
   BasicOperator,
   EmptyFilterOption,
   FieldType,
+  LogicalOperator,
   UILogicalOperator,
   type UISearchFilter,
 } from "@supertoolmake/types"
-import { buildQuery, runQuery } from "../filters"
+import { buildQuery, cleanupQuery, hasFilters, runQuery } from "../filters"
 
 describe("filter to query conversion", () => {
   it("handles a filter with 1 group", () => {
@@ -185,5 +187,183 @@ describe("runQuery notOneOf", () => {
     })
     expect(oneOfResult.map((d) => d.id)).toEqual([1, 2])
     expect(notOneOfResult.map((d) => d.id)).toEqual([3, 4])
+  })
+})
+
+describe("empty array filters", () => {
+  const docs = [
+    { id: 1, name: "foo", status: "Available", tags: ["one"] },
+    { id: 2, name: "bar", status: "Unavailable", tags: ["two"] },
+  ]
+
+  it.each([
+    ArrayOperator.ONE_OF,
+    ArrayOperator.NOT_ONE_OF,
+    ArrayOperator.CONTAINS,
+    ArrayOperator.NOT_CONTAINS,
+    ArrayOperator.CONTAINS_ANY,
+  ])("removes an empty %s filter when the query is empty", (operator) => {
+    const query = cleanupQuery({ [operator]: { name: [] } })
+
+    expect(query).toEqual({ [operator]: {} })
+  })
+
+  it.each([
+    ArrayOperator.ONE_OF,
+    ArrayOperator.NOT_ONE_OF,
+    ArrayOperator.CONTAINS,
+    ArrayOperator.NOT_CONTAINS,
+    ArrayOperator.CONTAINS_ANY,
+  ])("preserves an empty %s filter in a populated query", (operator) => {
+    const query = cleanupQuery({
+      [LogicalOperator.AND]: {
+        conditions: [
+          { [operator]: { name: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+
+    expect(query).toEqual({
+      [LogicalOperator.AND]: {
+        conditions: [
+          { [operator]: { name: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+  })
+
+  it.each([
+    ArrayOperator.ONE_OF,
+    ArrayOperator.NOT_ONE_OF,
+    ArrayOperator.CONTAINS,
+    ArrayOperator.NOT_CONTAINS,
+    ArrayOperator.CONTAINS_ANY,
+  ])("respects RETURN_ALL for an empty %s filter", (operator) => {
+    const result = runQuery(docs, {
+      onEmptyFilter: EmptyFilterOption.RETURN_ALL,
+      [operator]: { tags: [] },
+    })
+
+    expect(result).toEqual(docs)
+  })
+
+  it.each([
+    ArrayOperator.ONE_OF,
+    ArrayOperator.NOT_ONE_OF,
+    ArrayOperator.CONTAINS,
+    ArrayOperator.NOT_CONTAINS,
+    ArrayOperator.CONTAINS_ANY,
+  ])("respects RETURN_NONE for an empty %s filter", (operator) => {
+    const result = runQuery(docs, {
+      onEmptyFilter: EmptyFilterOption.RETURN_NONE,
+      [operator]: { tags: [] },
+    })
+
+    expect(result).toEqual([])
+  })
+
+  it("removes empty strings for array membership operators", () => {
+    const query = cleanupQuery({
+      [ArrayOperator.ONE_OF]: {
+        // @ts-expect-error Verifies invalid empty string cleanup
+        name: "",
+      },
+      [ArrayOperator.NOT_ONE_OF]: {
+        // @ts-expect-error Verifies invalid empty string cleanup
+        name: "",
+      },
+    })
+
+    expect(query).toEqual({
+      [ArrayOperator.ONE_OF]: {},
+      [ArrayOperator.NOT_ONE_OF]: {},
+    })
+  })
+
+  it("matches no rows when an ALL group contains oneOf an empty array", () => {
+    const result = runQuery(docs, {
+      [LogicalOperator.AND]: {
+        conditions: [
+          { [ArrayOperator.ONE_OF]: { name: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+
+    expect(result).toEqual([])
+  })
+
+  it("ignores oneOf an empty array when matching an ANY group", () => {
+    const result = runQuery(docs, {
+      [LogicalOperator.OR]: {
+        conditions: [
+          { [ArrayOperator.ONE_OF]: { name: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+
+    expect(result).toEqual([docs[0]])
+  })
+
+  it("matches every row for notOneOf an empty array", () => {
+    const result = runQuery(docs, {
+      [ArrayOperator.NOT_ONE_OF]: { name: [] },
+    })
+
+    expect(result).toEqual(docs)
+  })
+
+  it("matches the configured rows for contains an empty array", () => {
+    const result = runQuery(docs, {
+      [LogicalOperator.AND]: {
+        conditions: [
+          { [ArrayOperator.CONTAINS]: { tags: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+
+    expect(result).toEqual([docs[0]])
+  })
+
+  it.each([
+    ArrayOperator.NOT_CONTAINS,
+    ArrayOperator.CONTAINS_ANY,
+  ])("matches no rows for %s with an empty array", (operator) => {
+    const result = runQuery(docs, {
+      [LogicalOperator.AND]: {
+        conditions: [
+          { [operator]: { tags: [] } },
+          { [BasicOperator.EQUAL]: { status: "Available" } },
+        ],
+      },
+    })
+
+    expect(result).toEqual([])
+  })
+})
+
+describe("filter presence", () => {
+  it("treats an empty bound value as an unconfigured filter", () => {
+    const query = {
+      onEmptyFilter: EmptyFilterOption.RETURN_ALL,
+      [LogicalOperator.AND]: {
+        conditions: [{ [BasicOperator.EQUAL]: { status: "" } }],
+      },
+    }
+
+    expect(hasFilters(query)).toBe(false)
+    expect(hasFilters(cleanupQuery(query))).toBe(false)
+  })
+
+  it.each([0, false])("keeps %s as a configured filter value", (value) => {
+    expect(hasFilters({ [BasicOperator.EQUAL]: { status: value } })).toBe(true)
+  })
+
+  it("allows null for notEmpty filters", () => {
+    expect(hasFilters({ [BasicOperator.NOT_EMPTY]: { status: null } })).toBe(true)
   })
 })

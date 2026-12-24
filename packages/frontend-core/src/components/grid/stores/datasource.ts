@@ -176,9 +176,7 @@ export const createActions = (context: StoreContext): ActionDatasourceStore => {
       try {
         await getAPI()?.actions.saveDefinition(newDefinition as never)
 
-        // Broadcast change so external state can be updated, as this change
-        // will not be received by the builder websocket because we caused it
-        // ourselves
+        // Broadcast change so external state can be updated
         dispatch("updatedatasource", newDefinition)
       } catch (error: any) {
         const msg = error?.message || error || "Unknown error"

@@ -16,7 +16,6 @@ import {
 } from "@supertoolmake/types"
 import { getUserMetadataParams, InternalTables } from "../../db/utils"
 import sdk from "../../sdk"
-import { builderSocket } from "../../websockets"
 
 const UpdateRolesOptions = {
   CREATED: "created",
@@ -89,10 +88,6 @@ export async function save(ctx: UserCtx<SaveRoleRequest, SaveRoleResponse>) {
   }
   const isNewVersion = version === roles.RoleIDVersion.NAME
 
-  if (_id && roles.isBuiltin(_id)) {
-    ctx.throw(400, "Cannot update builtin roles.")
-  }
-
   // if not id found, then its creation
   if (!_id) {
     _id = dbCore.generateRoleID(name)
@@ -101,6 +96,12 @@ export async function save(ctx: UserCtx<SaveRoleRequest, SaveRoleResponse>) {
   // version 2 roles need updated to add back role_
   else if (isNewVersion) {
     _id = dbCore.prefixRoleID(_id)
+  }
+
+  if (
+    Object.values(roles.BUILTIN_ROLE_IDS).some((builtin) => roles.roleIDsAreEqual(_id!, builtin))
+  ) {
+    ctx.throw(400, "Cannot update builtin roles.")
   }
 
   const allRoles = (await roles.getAllRoles()).map((role) => ({
@@ -175,7 +176,6 @@ export async function save(ctx: UserCtx<SaveRoleRequest, SaveRoleResponse>) {
       },
     })
   }
-  builderSocket?.emitRoleUpdate(ctx, role)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteRoleResponse>) {
@@ -208,7 +208,6 @@ export async function destroy(ctx: UserCtx<void, DeleteRoleResponse>) {
   await removeRoleFromOthers(roleId)
 
   ctx.body = { message: `Role ${ctx.params.roleId} deleted successfully` }
-  builderSocket?.emitRoleDeletion(ctx, role)
 }
 
 export async function accessible(ctx: UserCtx<void, AccessibleRolesResponse>) {

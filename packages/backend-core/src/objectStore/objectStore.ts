@@ -551,6 +551,7 @@ export async function deleteFiles(bucketName: string, filepaths: string[]) {
 
 export async function uploadDirectory(bucketName: string, localPath: string, bucketPath: string) {
   bucketName = sanitizeBucket(bucketName)
+  bucketPath = sanitizeKey(bucketPath)
   const files = await fsp.readdir(localPath, { withFileTypes: true })
   for (const file of files) {
     const path = sanitizeKey(join(bucketPath, file.name))
@@ -568,6 +569,11 @@ export async function uploadDirectory(bucketName: string, localPath: string, buc
   return files
 }
 
+const extractSafeTarball = (path: string) =>
+  tar.extract(path, {
+    filter: (_name, header) => header?.type === "link" || header?.type === "symlink",
+  })
+
 export async function downloadTarballDirect(url: string, path: string, headers = {}) {
   path = sanitizeKey(path)
   const response = await fetchWithBlacklist(url, { headers })
@@ -575,7 +581,7 @@ export async function downloadTarballDirect(url: string, path: string, headers =
     throw new Error(`unexpected response ${response.statusText}`)
   }
 
-  await pipeline(response.body, zlib.createUnzip(), tar.extract(path))
+  await pipeline(response.body, zlib.createUnzip(), extractSafeTarball(path))
 }
 
 export async function downloadTarball(url: string, bucketName: string, path: string) {
@@ -587,8 +593,8 @@ export async function downloadTarball(url: string, bucketName: string, path: str
   }
 
   const tmpPath = join(budibaseTempDir(), path)
-  await pipeline(response.body, zlib.createUnzip(), tar.extract(tmpPath))
-  if (!env.isTest() && env.SELF_HOSTED) {
+  await pipeline(response.body, zlib.createUnzip(), extractSafeTarball(tmpPath))
+  if (!env.isTest()) {
     await uploadDirectory(bucketName, tmpPath, path)
   }
   // return the temporary path incase there is a use for it

@@ -8,6 +8,7 @@ import {
   type DatasourcePlus,
   type DatasourceRelationshipConfig,
   type DeleteDatasourceResponse,
+  DocumentType,
   type DynamicVariable,
   type FetchDatasourceInfoRequest,
   type FetchDatasourceInfoResponse,
@@ -25,12 +26,10 @@ import {
   type VerifyDatasourceRequest,
   type VerifyDatasourceResponse,
 } from "@supertoolmake/types"
-import { isEqual } from "lodash"
 import { getQueryParams } from "../../db/utils"
 import sdk from "../../sdk"
-import { processTable } from "../../sdk/workspace/tables/getters"
 import { invalidateCachedVariable } from "../../threads/utils"
-import { builderSocket } from "../../websockets"
+import { assertDocumentIdType } from "../../utilities/documentId"
 
 export async function fetch(ctx: UserCtx<void, FetchDatasourcesResponse>) {
   ctx.body = await sdk.datasources.fetch()
@@ -172,6 +171,17 @@ async function invalidateVariables(existingDatasource: Datasource, updatedDataso
 export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasourceResponse>) {
   const db = context.getWorkspaceDB()
   const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  if (ctx.request.body._id) {
+    assertDocumentIdType(
+      ctx.request.body._id,
+      DocumentType.DATASOURCE,
+      DocumentType.DATASOURCE_PLUS
+    )
+    if (ctx.request.body._id !== datasourceId) {
+      ctx.throw(400, "Path and body ids do not match")
+    }
+  }
   const baseDatasource = await sdk.datasources.get(datasourceId)
   await invalidateVariables(baseDatasource, ctx.request.body)
 
@@ -179,7 +189,7 @@ export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasou
 
   const datasource: Datasource = {
     ...baseDatasource,
-    ...sdk.datasources.mergeConfigs(dataSourceBody, baseDatasource),
+    ...(await sdk.datasources.mergeConfigs(dataSourceBody, baseDatasource)),
   }
 
   // this block is specific to GSheets, if no auth set, set it back
@@ -203,21 +213,13 @@ export async function update(ctx: UserCtx<UpdateDatasourceRequest, UpdateDatasou
       sdk.datasources.addDatasourceFlags(datasource)
     ),
   }
-  builderSocket?.emitDatasourceUpdate(ctx, datasource)
-  // send table updates if they have occurred
-  if (datasource.entities) {
-    for (let table of Object.values(datasource.entities)) {
-      const oldTable = baseDatasource.entities?.[table.name]
-      if (!(oldTable && isEqual(oldTable, table))) {
-        table = await processTable(table)
-        builderSocket?.emitTableUpdate(ctx, table, { includeOriginator: true })
-      }
-    }
-  }
 }
 
 export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourceResponse>) {
   const { datasource: datasourceData, fetchSchema, tablesFilter } = ctx.request.body
+  if (datasourceData._id) {
+    assertDocumentIdType(datasourceData._id, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  }
   const { datasource, errors } = await sdk.datasources.save(datasourceData, {
     fetchSchema,
     tablesFilter,
@@ -229,12 +231,12 @@ export async function save(ctx: UserCtx<CreateDatasourceRequest, CreateDatasourc
     ),
     errors,
   }
-  builderSocket?.emitDatasourceUpdate(ctx, datasource)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
   const db = context.getWorkspaceDB()
   const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
 
   // Delete all queries for the datasource
 
@@ -251,10 +253,11 @@ export async function destroy(ctx: UserCtx<void, DeleteDatasourceResponse>) {
   await db.remove(datasourceId, ctx.params.revId)
 
   ctx.body = { message: `Datasource deleted.` }
-  builderSocket?.emitDatasourceDeletion(ctx, datasourceId)
 }
 
 export async function find(ctx: UserCtx<void, FindDatasourcesResponse>) {
-  const datasource = await sdk.datasources.get(ctx.params.datasourceId)
+  const datasourceId = ctx.params.datasourceId
+  assertDocumentIdType(datasourceId, DocumentType.DATASOURCE, DocumentType.DATASOURCE_PLUS)
+  const datasource = await sdk.datasources.get(datasourceId)
   ctx.body = await sdk.datasources.removeSecretSingle(datasource)
 }

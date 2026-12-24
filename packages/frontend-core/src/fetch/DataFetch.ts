@@ -44,11 +44,31 @@ interface DataFetchDerivedStore<TDefinition, TQuery, TRow extends Row>
   supportsPagination: boolean
 }
 
+/**
+ * A snapshot of a previously loaded fetch instance, used to restore loaded
+ * pages when a screen is remounted after navigating back in the browser.
+ */
+export interface DataFetchRestoredState<TDefinition = unknown, TRow = unknown> {
+  features: {
+    supportsSearch: boolean
+    supportsSort: boolean
+    supportsPagination: boolean
+  }
+  definition: TDefinition | null
+  schema: TableSchema | null
+  rows: TRow[]
+  info: unknown
+  pageNumber: number
+  cursor: string | null
+  cursors: string[]
+}
+
 export interface DataFetchParams<TDatasource, TQuery = SearchFilters> {
   API: APIClient
   datasource: TDatasource
   query: TQuery
   options?: Partial<DataFetchOptions<TQuery>>
+  restoreState?: DataFetchRestoredState
 }
 
 /**
@@ -83,12 +103,20 @@ export default abstract class BaseDataFetch<
   }
   store: Writable<DataFetchStore<TDefinition, TQuery, TRow>>
   derivedStore: Readable<DataFetchDerivedStore<TDefinition, TQuery, TRow>>
+  private lastLoadId = 0
+  private restoreState: DataFetchRestoredState<TDefinition, TRow> | null = null
+  private restoreApplied = false
 
   /**
    * Constructs a new DataFetch instance.
    * @param opts the fetch options
    */
   constructor(opts: DataFetchParams<TDatasource, TQuery>) {
+    const { restoreState, ...optsWithoutRestore } = opts
+    this.restoreState = restoreState
+      ? (restoreState as DataFetchRestoredState<TDefinition, TRow>)
+      : null
+
     // Feature flags
     this.features = {
       supportsSearch: false,
@@ -142,7 +170,7 @@ export default abstract class BaseDataFetch<
     this.API = opts?.API
     this.options = {
       ...this.options,
-      ...opts,
+      ...optsWithoutRestore,
     }
     if (!this.API) {
       throw "An API client is required for fetching data"
@@ -203,13 +231,46 @@ export default abstract class BaseDataFetch<
    * Fetches a fresh set of data from the server, resetting pagination
    */
   async getInitialData() {
+    const restoreState = this.restoreState
+    this.restoreState = null
+
+    // If we have a cached state to restore, apply it directly rather than
+    // fetching the first page again
+    if (restoreState?.schema) {
+      this.features = restoreState.features
+      this.resolveSortOptions({
+        definition: restoreState.definition,
+        schema: restoreState.schema,
+      })
+      this.restoreApplied = true
+      this.store.update(($store) => ({
+        ...$store,
+        definition: restoreState.definition,
+        schema: restoreState.schema,
+        loading: false,
+        loaded: true,
+        pageNumber: restoreState.pageNumber,
+        cursor: restoreState.cursor,
+        cursors: restoreState.cursors,
+        rows: restoreState.rows,
+        info: restoreState.info,
+        error: null,
+        resetKey: Math.random().toString(),
+      }))
+      return
+    }
+
     const { filter, paginate } = this.options
+    const thisLoadId = ++this.lastLoadId
 
     // Fetch datasource definition and extract sort properties if configured
     const definition = await this.getDefinition()
 
     // Determine feature flags
     const features = await this.determineFeatureFlags()
+    if (thisLoadId !== this.lastLoadId) {
+      return
+    }
     this.features = {
       supportsSearch: Boolean(features?.supportsSearch),
       supportsSort: Boolean(features?.supportsSort),
@@ -223,6 +284,62 @@ export default abstract class BaseDataFetch<
     }
     schema = this.enrichSchema(schema)
 
+    this.resolveSortOptions({ definition, schema })
+
+    // Build the query
+    let query = this.options.query
+
+    if (!query) {
+      query = buildQuery(filter ?? undefined) as TQuery
+    }
+
+    // Update store
+    this.store.update(($store) => ({
+      ...$store,
+      definition,
+      schema,
+      query,
+      loading: true,
+      cursors: [],
+      cursor: null,
+    }))
+
+    // Actually fetch data
+    const page = await this.getPage()
+    if (thisLoadId !== this.lastLoadId) {
+      return
+    }
+    this.store.update(($store) => {
+      // For scroll pagination, cap initial rows at maxItems
+      let rows = page.rows
+      if (paginate && this.options.scrollPages) {
+        rows = rows.slice(0, this.options.maxItems)
+      }
+      return {
+        ...$store,
+        loading: false,
+        loaded: true,
+        pageNumber: 0,
+        rows,
+        info: page.info,
+        cursors: paginate && page.hasNextPage ? [null, page.cursor] : [null],
+        error: page.error,
+        resetKey: Math.random().toString(),
+      }
+    })
+  }
+
+  /**
+   * Resolves the sort column, sort order and sort type to use, applying
+   * defaults for the datasource where none are configured.
+   */
+  private resolveSortOptions({
+    definition,
+    schema,
+  }: {
+    definition: TDefinition | null
+    schema: TableSchema
+  }) {
     // If an invalid sort column is specified, delete it
     if (this.options.sortColumn && !schema[this.options.sortColumn]) {
       this.options.sortColumn = null
@@ -254,45 +371,6 @@ export default abstract class BaseDataFetch<
         this.options.sortOrder = this.options.sortOrder.toLowerCase() as SortOrder
       }
     }
-
-    // Build the query
-    let query = this.options.query
-
-    if (!query) {
-      query = buildQuery(filter ?? undefined) as TQuery
-    }
-
-    // Update store
-    this.store.update(($store) => ({
-      ...$store,
-      definition,
-      schema,
-      query,
-      loading: true,
-      cursors: [],
-      cursor: null,
-    }))
-
-    // Actually fetch data
-    const page = await this.getPage()
-    this.store.update(($store) => {
-      // For scroll pagination, cap initial rows at maxItems
-      let rows = page.rows
-      if (paginate && this.options.scrollPages) {
-        rows = rows.slice(0, this.options.maxItems)
-      }
-      return {
-        ...$store,
-        loading: false,
-        loaded: true,
-        pageNumber: 0,
-        rows,
-        info: page.info,
-        cursors: paginate && page.hasNextPage ? [null, page.cursor] : [null],
-        error: page.error,
-        resetKey: Math.random().toString(),
-      }
-    })
   }
 
   /**
@@ -427,6 +505,14 @@ export default abstract class BaseDataFetch<
    * @param newOptions any new options
    */
   async update(newOptions: Partial<DataFetchOptions<TQuery>>) {
+    if (this.restoreApplied) {
+      // The first update after a restore is the initial reactive call, made
+      // with the same options the fetch was constructed with. Skip it so the
+      // sort settings resolved during the restore aren't treated as a change.
+      this.restoreApplied = false
+      return
+    }
+
     // Check if any settings have actually changed
     let refresh = false
     for (const [key, value] of Object.entries(newOptions || {})) {

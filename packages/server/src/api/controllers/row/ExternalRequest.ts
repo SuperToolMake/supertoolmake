@@ -1,6 +1,6 @@
-import { db as dbCore } from "@supertoolmake/backend-core"
+import { db as dbCore, HTTPError } from "@supertoolmake/backend-core"
 import { dataFilters } from "@supertoolmake/shared-core"
-import { processObjectSync } from "@supertoolmake/string-templates"
+import { findHBSBlocks } from "@supertoolmake/string-templates"
 import {
   AutoFieldSubType,
   AutoReason,
@@ -54,8 +54,41 @@ interface ManyRelationship {
   id?: string
   isUpdate?: boolean
   key: string
-  [key: string]: any
+  relatedValues: Row
+  mainField: string
+  mainPrimary: string
   relationshipType: RelationshipType
+}
+
+const rejectRelationshipIdBindings = (id: unknown) => {
+  if (typeof id === "string" && findHBSBlocks(id).length > 0) {
+    throw new HTTPError("Relationship IDs cannot contain bindings", 400)
+  }
+}
+
+const parseRelationshipId = ({
+  relationship,
+  primaryType,
+}: {
+  relationship: string | { _id: string }
+  primaryType: FieldType | undefined
+}) => {
+  const rawId = typeof relationship === "string" ? relationship : relationship._id
+  if (
+    primaryType === FieldType.STRING ||
+    primaryType === FieldType.LONGFORM ||
+    primaryType === FieldType.OPTIONS
+  ) {
+    return breakRowIdField(rawId)[0]
+  }
+
+  rejectRelationshipIdBindings(rawId)
+
+  const id = breakRowIdField(relationship)[0]
+  if (id !== rawId) {
+    rejectRelationshipIdBindings(id)
+  }
+  return id
 }
 
 export interface RunConfig {
@@ -306,6 +339,7 @@ export class ExternalRequest<T extends Operation> {
         const linkTable = this.tables[linkTableName]
         // @ts-expect-error
         const linkTablePrimary = linkTable.primary[0]
+        const primaryType = linkTable.schema[linkTablePrimary]?.type
         // one to many
         if (isOneSide(field)) {
           let id = row[key][0]
@@ -313,7 +347,10 @@ export class ExternalRequest<T extends Operation> {
             if (typeof row[key] === "string") {
               id = decodeURIComponent(row[key]).match(/\[(.*?)\]/)?.[1]
             }
-            newRow[field.foreignKey || linkTablePrimary] = breakRowIdField(id)[0]
+            newRow[field.foreignKey || linkTablePrimary] = parseRelationshipId({
+              relationship: id,
+              primaryType,
+            })
           } else {
             // Removing from both new and row, as we don't know if it has already been processed
             row[field.foreignKey || linkTablePrimary] = null
@@ -329,9 +366,11 @@ export class ExternalRequest<T extends Operation> {
               tableId: field.through || field.tableId,
               isUpdate: false,
               key: field.fieldName,
-              [otherKey]: breakRowIdField(relationship)[0],
-              // leave the ID for enrichment later
-              [thisKey]: `{{ literal ${tablePrimary} }}`,
+              relatedValues: {
+                [otherKey]: parseRelationshipId({ relationship, primaryType }),
+              },
+              mainField: thisKey,
+              mainPrimary: tablePrimary,
               relationshipType: RelationshipType.MANY_TO_MANY,
             })
           }
@@ -340,11 +379,13 @@ export class ExternalRequest<T extends Operation> {
         else {
           for (const relationship of row[key]) {
             manyRelationships.push({
-              id: breakRowIdField(relationship)[0],
+              id: parseRelationshipId({ relationship, primaryType }),
               tableId: field.tableId,
               isUpdate: true,
               key: field.fieldName,
-              [field.fieldName]: `{{ literal ${tablePrimary} }}`,
+              relatedValues: {},
+              mainField: field.fieldName,
+              mainPrimary: tablePrimary,
               relationshipType: RelationshipType.MANY_TO_ONE,
             })
           }
@@ -459,13 +500,22 @@ export class ExternalRequest<T extends Operation> {
   async handleManyRelationships(mainTableId: string, row: Row, relationships: ManyRelationship[]) {
     const related = await this.lookupRelations(mainTableId, row)
     for (const relationship of relationships) {
-      const { key, tableId, isUpdate, id, relationshipType, ...rest } = relationship
+      const {
+        key,
+        tableId,
+        isUpdate,
+        id,
+        relationshipType,
+        relatedValues,
+        mainField,
+        mainPrimary,
+      } = relationship
 
       if (!tableId) {
         throw new Error("Table ID is unknown, cannot find table")
       }
 
-      const body: { [key: string]: any } = processObjectSync(rest, row, {})
+      const body = { ...relatedValues, [mainField]: row[mainPrimary] }
       const linkTable = this.getTable(tableId)
       const relationshipPrimary = linkTable?.primary || []
       const linkPrimary = relationshipPrimary[0]

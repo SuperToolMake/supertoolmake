@@ -295,49 +295,6 @@ describe("Screens store", () => {
     expect(bb.screenStore.sequentialScreenPatch).toHaveBeenCalledWith(noop, "test")
   })
 
-  it("Replace an existing screen with a new version of itself", ({ bb }) => {
-    const existingScreens = [...new Array(4)].map(() => {
-      const screenDoc = getScreenFixture()
-      const existingDocId = getScreenDocId()
-      screenDoc._json._id = existingDocId
-      return screenDoc
-    })
-
-    bb.screenStore.update((state) => ({
-      ...state,
-      screens: existingScreens.map((screen) => screen.json()),
-    }))
-
-    const formBlock = getComponentFixture(`${COMP_PREFIX}/formblock`)!
-    existingScreens[2].addChild(formBlock)
-
-    bb.screenStore.replace(existingScreens[2]._json._id!, existingScreens[2].json())
-
-    expect(bb.store.screens.length).toBe(4)
-  })
-
-  it("Add a screen when attempting to replace one not present in the store", ({ bb }) => {
-    const existingScreens = [...new Array(4)].map(() => {
-      const screenDoc = getScreenFixture()
-      const existingDocId = getScreenDocId()
-      screenDoc._json._id = existingDocId
-      return screenDoc
-    })
-
-    bb.screenStore.update((state) => ({
-      ...state,
-      screens: existingScreens.map((screen) => screen.json()),
-    }))
-
-    const newScreenDoc = getScreenFixture()
-    newScreenDoc._json._id = getScreenDocId()
-
-    bb.screenStore.replace(newScreenDoc._json._id, newScreenDoc.json())
-
-    expect(bb.store.screens.length).toBe(5)
-    expect(bb.store.screens[4]).toStrictEqual(newScreenDoc.json())
-  })
-
   it("Delete a single screen and remove it from the store", async ({ bb }) => {
     const existingScreens = [...new Array(3)].map(() => {
       const screenDoc = getScreenFixture()
@@ -442,8 +399,6 @@ describe("Screens store", () => {
     const patchMock: any = async (patchFn: any, screenId: any) => {
       const target = bb.store.screens.find((screen) => screen._id === screenId)
       patchFn(target!)
-
-      await bb.screenStore.replace(screenId!, target!)
     }
     vi.spyOn(bb.screenStore, "patch").mockImplementation(patchMock)
 
@@ -473,8 +428,6 @@ describe("Screens store", () => {
     const patchMock2: any = async (patchFn: any, screenId: any) => {
       const target = bb.store.screens.find((screen) => screen._id === screenId)
       patchFn(target!)
-
-      await bb.screenStore.replace(screenId!, target!)
     }
     vi.spyOn(bb.screenStore, "patch").mockImplementation(patchMock2)
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { clickOutside, ProgressCircle } from "@supertoolmake/bbui"
-import { onMount, setContext } from "svelte"
+import { setContext } from "svelte"
 import { derived, writable } from "svelte/store"
 import { fade } from "svelte/transition"
 import { type APIClient, createAPIClient } from "../../../api"
@@ -10,7 +10,6 @@ import BulkDuplicationHandler from "../controls/BulkDuplicationHandler.svelte"
 import ClipboardHandler from "../controls/ClipboardHandler.svelte"
 import * as Constants from "../lib/constants"
 import { createEventManagers } from "../lib/events"
-import { createGridWebsocket } from "../lib/websocket"
 import KeyboardManager from "../overlays/KeyboardManager.svelte"
 import MenuOverlay from "../overlays/MenuOverlay.svelte"
 import PopoverOverlay from "../overlays/PopoverOverlay.svelte"
@@ -22,7 +21,6 @@ import GridBody from "./GridBody.svelte"
 import HeaderRow from "./HeaderRow.svelte"
 import NewRow from "./NewRow.svelte"
 import StickyColumn from "./StickyColumn.svelte"
-import UserAvatars from "./UserAvatars.svelte"
 
 type SchemaOverride = {
   displayName?: string
@@ -43,8 +41,6 @@ export let canEditColumns = true
 export let canSaveSchema = true
 export let stripeRows = false
 export let quiet = false
-export let collaboration = true
-export let showAvatars = true
 export let initialFilter = null
 export let initialSortColumn = null
 export let initialSortOrder = null
@@ -55,7 +51,6 @@ export let buttons: { text: string; onClick: any }[] | null | undefined = null
 export let buttonsCollapsed = false
 export let buttonsCollapsedText = null
 export let darkMode = false
-export let isCloud: boolean | null | undefined = null
 export let canHideColumns = true
 export let externalClipboard: ExternalClipboardData | undefined = undefined
 
@@ -105,8 +100,6 @@ $: props.set({
   canSaveSchema,
   stripeRows,
   quiet,
-  collaboration,
-  showAvatars,
   initialFilter,
   initialSortColumn,
   initialSortOrder,
@@ -117,7 +110,6 @@ $: props.set({
   buttonsCollapsed,
   buttonsCollapsedText,
   darkMode,
-  isCloud,
   canHideColumns,
   externalClipboard,
 })
@@ -138,13 +130,6 @@ context = { ...context, minHeight }
 
 // Set context for children to consume
 setContext("grid", context)
-
-// Initialise websocket for multi-user
-onMount(() => {
-  if (collaboration) {
-    return createGridWebsocket(context)
-  }
-})
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -166,9 +151,6 @@ onMount(() => {
       </div>
       <div class="controls-right">
         <slot name="controls-right" />
-        {#if showAvatars}
-          <UserAvatars />
-        {/if}
       </div>
     </div>
   {/if}
@@ -213,7 +195,10 @@ onMount(() => {
   {/if}
   {#if $loading && !$error}
     <div in:fade|local={{ duration: 130 }} class="grid-loading">
-      <ProgressCircle />
+      <div class="grid-loading-content">
+        <ProgressCircle />
+        <div class="grid-loading-text">Loading...</div>
+      </div>
     </div>
   {/if}
   {#if $config.canAddRows}
@@ -346,6 +331,17 @@ onMount(() => {
     height: 100%;
     background: var(--grid-background-alt);
     opacity: 0.3;
+  }
+  .grid-loading-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .grid-loading-text {
+    font-size: var(--font-size-s);
+    color: var(--grey-7);
   }
 
   /* Error */

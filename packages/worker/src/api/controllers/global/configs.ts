@@ -302,16 +302,31 @@ export async function publicSettings(ctx: Ctx<void, GetPublicSettingsResponse>) 
 
     const oidc = Boolean(oidcConfig?.activated)
     const googleDatasourceConfigured = Boolean(googleDatasource)
-    if (logoUrl) {
-      config.logoUrl = logoUrl
-    }
 
     ctx.body = {
       type: ConfigType.SETTINGS,
       _id: configDoc._id,
       _rev: configDoc._rev,
       config: {
-        ...config,
+        platformUrl: config.platformUrl,
+        company: config.company,
+        logoUrl: logoUrl || config.logoUrl,
+        docsUrl: config.docsUrl,
+        logoUrlEtag: config.logoUrlEtag,
+        uniqueTenantId: config.uniqueTenantId,
+        isSSOEnforced: config.isSSOEnforced,
+        createdVersion: config.createdVersion,
+        lockedBy: config.lockedBy,
+        active: config.active,
+        faviconUrl: config.faviconUrl,
+        faviconUrlEtag: config.faviconUrlEtag,
+        emailBrandingEnabled: config.emailBrandingEnabled,
+        platformTitle: config.platformTitle,
+        loginHeading: config.loginHeading,
+        loginButton: config.loginButton,
+        metaDescription: config.metaDescription,
+        metaImageUrl: config.metaImageUrl,
+        metaTitle: config.metaTitle,
         google,
         googleDatasourceConfigured,
         oidc,
@@ -382,21 +397,15 @@ export async function destroy(ctx: UserCtx<void, DeleteConfigResponse>) {
 }
 
 export async function configChecklist(ctx: Ctx<void, ConfigChecklistResponse>) {
-  const tenantId = tenancy.getTenantId()
-
   try {
     ctx.body = await cache.withCache(
       cache.CacheKey.CHECKLIST,
       env.CHECKLIST_CACHE_TTL,
       async (): Promise<ConfigChecklistResponse> => {
-        let workspaces = []
-        if (!env.MULTI_TENANCY || tenantId) {
-          // Apps exist
-          workspaces = await dbCore.getAllWorkspaces({
-            idsOnly: true,
-            efficient: true,
-          })
-        }
+        // Apps exist
+        const workspaces = await dbCore.getAllWorkspaces({
+          idsOnly: true,
+        })
 
         // They have set up SMTP
         const smtpConfig = await configs.getSMTPConfig()

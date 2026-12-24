@@ -1,7 +1,5 @@
 <script lang="ts">
 import { Icon, TooltipPosition, TooltipType } from "@supertoolmake/bbui"
-import { UserAvatars } from "@supertoolmake/frontend-core"
-import type { UIUser } from "@supertoolmake/types"
 import { createEventDispatcher, getContext } from "svelte"
 
 export let icon: string | null = null
@@ -23,7 +21,6 @@ export let highlighted: boolean = false
 export let rightAlignIcon: boolean = false
 export let id: string = ""
 export let showTooltip: boolean = false
-export let selectedBy: UIUser[] | null = null
 export let compact: boolean = false
 export let hovering: boolean = false
 export let disabled: boolean = false
@@ -73,7 +70,6 @@ $: style = getStyle(indentLevel)
   class:actionsOpen={highlighted && withActions}
   class:scrollable
   class:highlighted
-  class:selectedBy
   class:disabled
   class:nonSelectable
   class:multiline={subtext}
@@ -138,9 +134,6 @@ $: style = getStyle(indentLevel)
             </span>
           {/if}
         </div>
-      {/if}
-      {#if selectedBy}
-        <UserAvatars size="XS" users={selectedBy} />
       {/if}
     </div>
 

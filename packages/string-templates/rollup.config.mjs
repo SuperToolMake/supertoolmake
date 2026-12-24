@@ -41,7 +41,4 @@ const config = (input, outputFile, format) => ({
   ],
 })
 
-export default [
-  config("src/index.ts", "./dist/bundle.cjs", "cjs"),
-  config("src/index.ts", "./dist/bundle.mjs", "esm"),
-]
+export default [config("src/index.ts", "./dist/bundle.mjs", "esm")]

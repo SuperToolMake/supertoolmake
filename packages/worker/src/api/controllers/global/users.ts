@@ -1,6 +1,7 @@
 import {
   utils as backendCoreUtils,
   cache,
+  constants,
   context,
   db,
   locks,
@@ -17,7 +18,6 @@ import {
   APIWarningCode,
   type BulkUserRequest,
   type BulkUserResponse,
-  type ChangeTenantOwnerEmailRequest,
   type CheckInviteResponse,
   type CountUserResponse,
   type CreateAdminUserRequest,
@@ -38,7 +38,6 @@ import {
   LockName,
   LockType,
   type LookupTenantUserResponse,
-  type OIDCUser,
   type SaveUserResponse,
   type SearchUsersRequest,
   type SearchUsersResponse,
@@ -50,11 +49,8 @@ import {
   type UserIdentifier,
 } from "@supertoolmake/types"
 import emailValidator from "email-validator"
-import env from "../../../environment"
 import * as userSdk from "../../../sdk/users"
 import { checkAnyUserExists } from "../../../utilities/users"
-
-const MAX_USERS_UPLOAD_LIMIT = 1000
 
 const stripUsers = (users: (User | StrippedUser)[]): StrippedUser[] => {
   return users.map((user) => ({
@@ -63,6 +59,37 @@ const stripUsers = (users: (User | StrippedUser)[]): StrippedUser[] => {
     tenantId: user.tenantId,
     userId: user.userId,
   }))
+}
+
+const sensitiveSearchFields = [
+  "password",
+  "oauth2",
+  "provider",
+  "providerType",
+  "profile",
+  "thirdPartyProfile",
+  "ssoId",
+  "forceResetPassword",
+] as const
+
+const sanitizeSearchResponse = ({
+  response,
+  canViewUsers,
+}: {
+  response: SearchUsersResponse
+  canViewUsers: boolean
+}): SearchUsersResponse => {
+  const safeUsers = response.data.map((user) => {
+    const safeUser = { ...user }
+    for (const field of sensitiveSearchFields) {
+      Reflect.deleteProperty(safeUser, field)
+    }
+    return safeUser
+  })
+  return {
+    ...response,
+    data: canViewUsers ? safeUsers : stripUsers(safeUsers),
+  }
 }
 
 export const save = async (ctx: UserCtx<UnsavedUser, SaveUserResponse>) => {
@@ -77,40 +104,6 @@ export const save = async (ctx: UserCtx<UnsavedUser, SaveUserResponse>) => {
       _rev: user._rev!,
       email: user.email,
     }
-  } catch (err: any) {
-    ctx.throw(err.status || 400, err.message)
-  }
-}
-
-export const changeTenantOwnerEmail = async (ctx: Ctx<ChangeTenantOwnerEmailRequest, void>) => {
-  if (!ctx.internal) {
-    ctx.throw(403, "Unauthorized")
-  }
-
-  const { newAccountEmail, originalEmail, tenantIds } = ctx.request.body
-  try {
-    for (const tenantId of tenantIds) {
-      await tenancy.doInTenant(tenantId, async () => {
-        const tenantUser = (await userSdk.db.getUserByEmail(originalEmail)) as OIDCUser
-        if (!tenantUser) {
-          return
-        }
-        tenantUser.email = newAccountEmail
-
-        tenantUser.provider = undefined
-        tenantUser.providerType = undefined
-        tenantUser.thirdPartyProfile = undefined
-        tenantUser.profile = undefined
-        tenantUser.oauth2 = undefined
-
-        await userSdk.db.save(tenantUser, {
-          currentUserId: tenantUser._id,
-          isAccountHolder: true,
-          allowChangingEmail: true,
-        })
-      })
-    }
-    ctx.status = 200
   } catch (err: any) {
     ctx.throw(err.status || 400, err.message)
   }
@@ -146,9 +139,6 @@ const bulkDelete = async (users: Array<UserIdentifier>, currentUserId: string) =
 }
 
 const bulkCreate = async (users: User[]) => {
-  if (!env.SELF_HOSTED && users.length > MAX_USERS_UPLOAD_LIMIT) {
-    throw new Error("Max limit for upload is 1000 users. Please reduce file size and try again.")
-  }
   return await userSdk.db.bulkCreate(users)
 }
 
@@ -180,6 +170,13 @@ const parseBooleanParam = (param: any) => {
 
 export const adminUser = async (ctx: Ctx<CreateAdminUserRequest, CreateAdminUserResponse>) => {
   const { email, password, tenantId, ssoId, givenName, familyName } = ctx.request.body
+
+  if (tenantId && tenantId !== constants.DEFAULT_TENANT_ID) {
+    const apiKey = ctx.request.headers[constants.Header.API_KEY]
+    if (typeof apiKey !== "string" || !backendCoreUtils.isValidInternalAPIKey(apiKey)) {
+      ctx.throw(403, "Unauthorized")
+    }
+  }
 
   await tenancy.doInTenant(tenantId, async () => {
     const hashPassword = parseBooleanParam(ctx.request.query.hashPassword)
@@ -263,10 +260,10 @@ export const search = async (ctx: UserCtx<SearchUsersRequest, SearchUsersRespons
 
   if (hasWorkspaceId) {
     const response = await searchWorkspaceUsers(body)
-    if (!users.hasBuilderPermissions(ctx.user)) {
-      response.data = stripUsers(response.data)
-    }
-    ctx.body = response
+    ctx.body = sanitizeSearchResponse({
+      response,
+      canViewUsers: users.hasBuilderPermissions(ctx.user),
+    })
     return
   }
 
@@ -292,11 +289,10 @@ export const search = async (ctx: UserCtx<SearchUsersRequest, SearchUsersRespons
     }
   }
 
-  if (!users.hasBuilderPermissions(ctx.user)) {
-    response.data = stripUsers(response.data)
-  }
-
-  ctx.body = response
+  ctx.body = sanitizeSearchResponse({
+    response,
+    canViewUsers: users.hasBuilderPermissions(ctx.user),
+  })
 }
 
 const DEFAULT_USER_LIMIT = 8
@@ -522,6 +518,9 @@ export const addWorkspaceIdToInvite = async (
   ctx: UserCtx<void, UpdateInviteResponse, { code: string; role: string }>
 ) => {
   const { code, role } = ctx.params
+  if (role === "CREATOR" && !users.isAdmin(ctx.user)) {
+    ctx.throw(403, "Only global admins can assign creator permissions")
+  }
 
   const workspaceId = await backendCoreUtils.getWorkspaceIdFromCtx(ctx)
   if (!workspaceId) {
@@ -629,6 +628,9 @@ async function handleUserWorkspacePermission(
   userId: string,
   role: string | undefined
 ) {
+  if (role === "CREATOR" && !users.isAdmin(ctx.user)) {
+    ctx.throw(403, "Only global admins can assign creator permissions")
+  }
   const { _rev } = ctx.request.body
   if (!_rev) {
     ctx.throw(400, "rev is required")

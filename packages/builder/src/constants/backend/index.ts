@@ -170,10 +170,8 @@ export const DB_TYPE_EXTERNAL = "external"
 
 export const IntegrationTypes = {
   COUCHDB: "COUCHDB",
-  FIRESTORE: "FIRESTORE",
   GOOGLE_SHEETS: "GOOGLE_SHEETS",
   INTERNAL: "INTERNAL",
-  MONGODB: "MONGODB",
   MYSQL: "MYSQL",
   POSTGRES: "POSTGRES",
   REDIS: "REDIS",
@@ -184,14 +182,12 @@ export const IntegrationTypes = {
 
 export const IntegrationNames = {
   [IntegrationTypes.POSTGRES]: "PostgreSQL",
-  [IntegrationTypes.MONGODB]: "MongoDB",
   [IntegrationTypes.S3]: "S3",
   [IntegrationTypes.MYSQL]: "MySQL",
   [IntegrationTypes.REST]: "REST",
   [IntegrationTypes.SQL_SERVER]: "SQL Server",
   [IntegrationTypes.INTERNAL]: "Internal",
   [IntegrationTypes.GOOGLE_SHEETS]: "Google Sheets",
-  [IntegrationTypes.FIRESTORE]: "Firestore",
   [IntegrationTypes.REDIS]: "Redis",
 }
 

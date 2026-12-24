@@ -1,6 +1,5 @@
 <script>
 import { Body, Button, Icon } from "@supertoolmake/bbui"
-import { UserAvatars } from "@supertoolmake/frontend-core"
 import { sdk } from "@supertoolmake/shared-core"
 import { processStringSync } from "@supertoolmake/string-templates"
 import { goto as gotoStore } from "@roxi/routify"
@@ -42,7 +41,6 @@ const openContextMenu = (e) => {
 
   const items = getAppContextMenuItems({
     app,
-    onDuplicate: appContextMenuModals?.showDuplicateModal,
     onExportDev: appContextMenuModals?.showExportDevModal,
     onExportProd: appContextMenuModals?.showExportProdModal,
     onDelete: appContextMenuModals?.showDeleteModal,
@@ -62,7 +60,6 @@ export let lockedAction
 let appContextMenuModals
 
 $: contextMenuOpen = `${app.appId}-index` === $contextMenuStore.id
-$: editing = app.sessions?.length
 $: isBuilder = sdk.users.isBuilder($auth.user, app?.devId)
 $: unclickable = !(isBuilder || app.deployed)
 </script>
@@ -93,10 +90,7 @@ $: unclickable = !(isBuilder || app.deployed)
   </div>
 
   <div class="updated">
-    {#if editing && isBuilder}
-      Currently editing
-      <UserAvatars users={app.sessions} />
-    {:else if app.updatedAt}
+    {#if app.updatedAt}
       {processStringSync("Updated {{ duration time 'millisecond' }} ago", {
         time: new Date().getTime() - new Date(app.updatedAt).getTime(),
       })}

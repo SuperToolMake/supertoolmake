@@ -1,32 +1,19 @@
 import { type RedisClient, redis } from "@supertoolmake/backend-core"
 import type { ContextUser } from "@supertoolmake/types"
-import type Redis from "ioredis"
-import type { Cluster } from "ioredis"
 import { getGlobalIDFromUserMetadataID } from "../db/utils"
-import env from "../environment"
 
 const APP_DEV_LOCK_SECONDS = 600
 const AUTOMATION_TEST_FLAG_SECONDS = 60
 let devAppClient: RedisClient, debounceClient: RedisClient, flagClient: RedisClient
 
-// We need to maintain a duplicate client for socket.io pub/sub
-let socketClient: RedisClient
-let socketSubClient: Redis | Cluster
-
 // We init this as we want to keep the connection open all the time
 // reduces the performance hit
 export async function init() {
-  ;[devAppClient, debounceClient, flagClient, socketClient] = await Promise.all([
+  ;[devAppClient, debounceClient, flagClient] = await Promise.all([
     redis.Client.init(redis.utils.Databases.DEV_LOCKS),
     redis.Client.init(redis.utils.Databases.DEBOUNCE),
     redis.Client.init(redis.utils.Databases.FLAGS),
-    redis.clients.getSocketClient(),
   ])
-
-  // Duplicate the socket client for pub/sub
-  if (!env.isTest()) {
-    socketSubClient = socketClient.client.duplicate()
-  }
 }
 
 export async function shutdown() {
@@ -34,7 +21,6 @@ export async function shutdown() {
   if (devAppClient) await devAppClient.finish()
   if (debounceClient) await debounceClient.finish()
   if (flagClient) await flagClient.finish()
-  if (socketSubClient) socketSubClient.disconnect()
   // shutdown core clients
   await redis.clients.shutdown()
   console.log("Redis shutdown")
@@ -103,12 +89,5 @@ export async function withTestFlag<R>(id: string, fn: () => Promise<R>) {
     return await fn()
   } finally {
     await devAppClient.delete(id)
-  }
-}
-
-export function getSocketPubSubClients() {
-  return {
-    pub: socketClient.client,
-    sub: socketSubClient,
   }
 }
