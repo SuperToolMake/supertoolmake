@@ -50,7 +50,9 @@ export async function save(config: RestConfig) {
   const db = context.getWorkspaceDB()
   const existing = await getRaw()
   const update = asDatasource(config)
-  const merged = existing ? datasources.mergeConfigs(update, asDatasource(existing.config)) : update
+  const merged = existing
+    ? await datasources.mergeConfigs(update, asDatasource(existing.config))
+    : update
   const document: WorkspaceAPI = {
     _id: WORKSPACE_API_CONFIG_ID,
     _rev: existing?._rev,

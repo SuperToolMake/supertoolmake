@@ -28,6 +28,7 @@ let width
 let height
 $: sqlMode = mode === "sql" || mode?.startsWith("text/x-")
 
+$: editorTheme = $themeStore.theme === Theme.LIGHT ? THEMES.LIGHT : THEMES.DARK
 $: tables = buildSqlTables(entities)
 
 const suggest = (editor) => showSqlHints({ editor, tables, parameters, manual: true })
@@ -130,7 +131,7 @@ async function createEditor(mode) {
     readOnly,
     autoCloseBrackets: true,
     autoCloseTags: true,
-    theme: $themeStore.theme === Theme.LIGHT ? THEMES.LIGHT : THEMES.DARK,
+    theme: editorTheme,
   }
 
   if (!tab)
@@ -164,6 +165,10 @@ async function createEditor(mode) {
   })
 
   editor.refresh()
+}
+
+$: if (editor && editor.getOption("theme") !== editorTheme) {
+  editor.setOption("theme", editorTheme)
 }
 
 $: if (editor && width && height) {
@@ -245,7 +250,7 @@ onMount(() => {
     padding: 0 12px;
   }
   div.fill.sqlMode :global(span.cm-keyword) {
-    color: var(--accent) !important;
+    color: var(--query-keyword, var(--accent)) !important;
     font-weight: 500;
   }
 
@@ -254,8 +259,9 @@ onMount(() => {
     font-weight: 700;
   }
 
+  :global(.spectrum--light) div.sqlMode :global(span.cm-binding),
   div.sqlMode :global(span.cm-binding) {
-    color: #6e99c4 !important;
+    color: var(--query-binding, #6e99c4) !important;
     font-weight: 400 !important;
   }
 

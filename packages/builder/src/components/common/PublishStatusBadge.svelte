@@ -59,6 +59,18 @@ const statusDisplayName: Record<PublishResourceState, string> = {
       transform: translateY(-50%);
     }
   }
+  :global(html.spectrum--light) .status.published {
+    --color: #dcf5e9;
+    color: #176344;
+    border-color: #b6e4d0;
+  }
+  :global(html.spectrum--light) .status.published::after {
+    background: #21835d;
+    filter: none;
+  }
+  :global(html.spectrum--light) .status.disabled {
+    color: var(--grey-8);
+  }
   .loading {
     opacity: 0.5;
     pointer-events: none;

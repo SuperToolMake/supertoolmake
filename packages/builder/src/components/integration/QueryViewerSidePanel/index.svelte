@@ -184,6 +184,9 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
     border-radius: 8px;
     overflow: hidden;
   }
+  :global(.spectrum--light) .results {
+    background: var(--background);
+  }
   .collapsed {
     flex-grow: 0;
   }

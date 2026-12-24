@@ -147,7 +147,7 @@ $: error = json ? jsonBodyError(text) : ""
     color: #949cab;
   }
   .embed :global(.tok-propertyName) {
-    color: var(--accent);
+    color: var(--query-keyword, var(--accent));
     font-weight: 500;
   }
   .embed :global(.tok-string) {
@@ -170,6 +170,6 @@ $: error = json ? jsonBodyError(text) : ""
   }
   .embed :global(.json .binding-wrap),
   .embed :global(.json .binding-wrap *) {
-    color: #6e99c4 !important;
+    color: var(--query-binding, #6e99c4) !important;
   }
 </style>

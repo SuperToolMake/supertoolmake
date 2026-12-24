@@ -316,7 +316,8 @@ function resizeWithKeys(event: KeyboardEvent) {
     box-sizing: border-box;
   }
   :global(.spectrum--light) .query-workspace {
-    --accent: #08754b;
+    --accent: var(--grey-7);
+    --rule: 1px solid var(--grey-3);
   }
   .expanded .workspace-inner {
     max-width: none;
@@ -474,6 +475,13 @@ function resizeWithKeys(event: KeyboardEvent) {
   }
   .actions button.run:hover:enabled {
     background: var(--grey-3);
+  }
+  :global(.spectrum--light) .actions button.run:not(.muted) {
+    background: var(--grey-8);
+    color: white;
+  }
+  :global(.spectrum--light) .actions button.run:hover:enabled {
+    background: var(--grey-7);
   }
   .actions button.run:disabled {
     opacity: 1;

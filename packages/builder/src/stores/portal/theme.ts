@@ -5,9 +5,14 @@ import {
   ThemeClassPrefix,
   ThemeOptions,
 } from "@supertoolmake/shared-core"
-import type { Theme } from "@supertoolmake/types"
+import { Theme } from "@supertoolmake/types"
 import { derived, type Writable } from "svelte/store"
 import { DerivedBudiStore, PersistenceType } from "../BudiStore"
+
+// Keep the saved light preference and leave the separate app theme picker unchanged.
+export const builderThemeOptions = ThemeOptions.map((option) =>
+  option.id === Theme.LIGHT ? { ...option, name: "Larus" } : option
+)
 
 interface ThemeState {
   theme: Theme

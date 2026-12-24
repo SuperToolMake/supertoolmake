@@ -1,6 +1,6 @@
 <script>
 import { Context, Detail, Icon, Input, ModalContent, notifications } from "@supertoolmake/bbui"
-import { BUILDER_URLS, ThemeOptions } from "@supertoolmake/shared-core"
+import { BUILDER_URLS } from "@supertoolmake/shared-core"
 import { goto, isActive } from "@roxi/routify"
 import { getContext } from "svelte"
 import { API } from "@/api"
@@ -15,7 +15,7 @@ import {
   sortedScreens,
   tables,
 } from "@/stores/builder"
-import { themeStore } from "@/stores/portal"
+import { builderThemeOptions, themeStore } from "@/stores/portal/theme"
 
 $goto
 $isActive
@@ -119,7 +119,7 @@ const screenCommands = (screens) => {
 }
 
 const themeCommands = () => {
-  return ThemeOptions.map((themeMeta) => ({
+  return builderThemeOptions.map((themeMeta) => ({
     type: "Change Builder Theme",
     name: themeMeta.name,
     icon: "palette",
