@@ -1,12 +1,13 @@
 <script lang="ts">
 import { Link, notifications } from "@supertoolmake/bbui"
 import { helpers, utils } from "@supertoolmake/shared-core"
-import type { Datasource, Query, Table } from "@supertoolmake/types"
+import type { Datasource, Query, ScreenUsage, Table } from "@supertoolmake/types"
 import { SourceType, Theme } from "@supertoolmake/types"
 import { goto as gotoStore, params as paramsStore } from "@roxi/routify"
 import { get } from "svelte/store"
 import ConfirmDialog from "@/components/common/ConfirmDialog.svelte"
 import { DB_TYPE_EXTERNAL } from "@/constants/backend"
+import { buildScreenDesignUrl } from "@/helpers/urls"
 import { datasources, queries, screenStore, tables } from "@/stores/builder"
 import { themeStore } from "@/stores/portal"
 
@@ -28,16 +29,9 @@ function getSourceID(): string {
 
 export const show = async () => {
   const usage = await screenStore.usageInScreens(getSourceID())
-  affectedScreens = processScreens(usage.screens)
+  affectedScreens = usage.screens
   sourceType = usage.sourceType
   confirmDeleteDialog.show()
-}
-
-function processScreens(screens: { url: string; _id: string }[]): { text: string; url: string }[] {
-  return screens.map(({ url, _id }) => ({
-    text: url,
-    url: `/builder/workspace/design/${_id}`,
-  }))
 }
 
 function hideDeleteDialog() {
@@ -153,7 +147,7 @@ $: isDarkTheme = ![Theme.LIGHTEST, Theme.LIGHT].includes($themeStore.theme)
 export let source: Table | Datasource | Query | undefined
 
 let confirmDeleteDialog: any
-let affectedScreens: { text: string; url: string }[] = []
+let affectedScreens: ScreenUsage[] = []
 let sourceType: SourceType | undefined
 </script>
 
@@ -171,12 +165,12 @@ let sourceType: SourceType | undefined
         {#if affectedScreens.length > 0}
           <span class="screens">
             <ul class="screens-list">
-              {#each affectedScreens as item}
+              {#each affectedScreens as screen}
                 <li>
                   <Link
                     overBackground={isDarkTheme}
                     target="_blank"
-                    href={item.url}>{item.text}</Link
+                    href={buildScreenDesignUrl(screen)}>{screen.url}</Link
                   >
                 </li>
               {/each}

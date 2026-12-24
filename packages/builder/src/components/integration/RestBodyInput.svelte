@@ -91,8 +91,11 @@ $: updateRequestBody(bodyType, text, json)
 </div>
 
 <style>
+  .embed {
+    height: 100%;
+  }
   .embed :global(.cm-editor) {
-    min-height: 200px;
+    box-sizing: border-box;
     border: 1px solid var(--spectrum-global-color-gray-400);
     border-radius: 4px;
   }
@@ -101,6 +104,8 @@ $: updateRequestBody(bodyType, text, json)
     border-bottom-left-radius: 4px;
   }
   .margin {
+    flex: 1;
+    min-height: 100px;
     margin-top: var(--spacing-m);
   }
   .none {

@@ -20,7 +20,7 @@ export let tab = true
 export let mode
 export let editorHeight = 500
 export let editorWidth = 640
-export let autoHeight = false
+export let fill = false
 
 let width
 let height
@@ -40,7 +40,6 @@ export async function set(new_value, new_mode) {
   updating_externally = true
   if (editor) {
     editor.setValue(value)
-    adjustEditorHeight()
   }
   updating_externally = false
 }
@@ -52,7 +51,6 @@ export function update(new_value) {
     const { left, top } = editor.getScrollInfo()
     editor.setValue(value)
     editor.scrollTo(left, top)
-    adjustEditorHeight()
   }
 }
 
@@ -105,20 +103,13 @@ let editor
 let updating_externally = false
 let destroyed = false
 
-function adjustEditorHeight() {
-  if (!autoHeight || !editor) return
-
-  const lineHeight = editor.defaultTextHeight()
-  const lineCount = Math.max(editor.lineCount(), 3)
-  editor.setSize(null, `${lineCount * lineHeight + 8}px`)
-}
-
 async function createEditor(mode) {
   if (destroyed || !CodeMirror) return
 
   if (editor) editor.toTextArea()
 
   const opts = {
+    placeholder: fill && sqlMode ? "Write SQL to query your data…" : "",
     lineNumbers,
     lineWrapping: true,
     indentWithTabs: true,
@@ -151,7 +142,6 @@ async function createEditor(mode) {
   if (sqlMode) editor.addOverlay(bindingOverlay)
 
   editor.on("change", (instance) => {
-    adjustEditorHeight()
     if (!updating_externally) {
       const value = instance.getValue()
       dispatch("change", { value })
@@ -181,7 +171,6 @@ onMount(() => {
   createEditor(mode).then(() => {
     if (editor) {
       editor.refresh()
-      adjustEditorHeight()
     }
   })
 
@@ -197,7 +186,10 @@ onMount(() => {
 {/if}
 <div
   class:sqlMode
-  style={`--code-mirror-height: ${editorHeight}px; --code-mirror-width: ${editorWidth}px; --code-mirror-resize: ${autoHeight ? "none" : "vertical"};`}
+  class:fill
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+  style={`--code-mirror-height: ${editorHeight}px; --code-mirror-width: ${editorWidth}px; --code-mirror-resize: ${fill ? "none" : "vertical"};`}
 >
   <textarea tabindex="0" bind:this={refs.editor} readonly {value}></textarea>
 </div>
@@ -220,13 +212,44 @@ onMount(() => {
     resize: var(--code-mirror-resize);
   }
 
+  div.fill {
+    height: 100%;
+    margin: 0;
+  }
+  div.fill :global(.CodeMirror) {
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--grey-2);
+    border-radius: 8px;
+    line-height: 1.55;
+  }
+  div.fill :global(.CodeMirror-lines) {
+    padding: 12px 0;
+  }
+  div.fill :global(.CodeMirror-placeholder) {
+    color: var(--grey-6);
+  }
+  div.fill :global(.cm-s-tomorrow-night-eighties.CodeMirror),
+  div.fill :global(.cm-s-tomorrow-night-eighties .CodeMirror-gutters) {
+    background: #191c21;
+  }
+  div.fill :global(.cm-s-tomorrow-night-eighties .CodeMirror-linenumber) {
+    color: #949cab;
+    padding: 0 12px;
+  }
+  div.fill.sqlMode :global(span.cm-keyword) {
+    color: var(--accent) !important;
+    font-weight: 500;
+  }
+
   div.sqlMode :global(span.cm-keyword) {
-    color: #2BAB72 !important;
+    color: #2bab72 !important;
     font-weight: 700;
   }
 
   div.sqlMode :global(span.cm-binding) {
-    color: #6E99C4 !important;
+    color: #6e99c4 !important;
     font-weight: 400 !important;
   }
 </style>

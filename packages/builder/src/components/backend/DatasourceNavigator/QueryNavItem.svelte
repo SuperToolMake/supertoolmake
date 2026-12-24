@@ -91,6 +91,7 @@ $: goto = $gotoStore
 <NavItem
   on:contextmenu={openContextMenu}
   {indentLevel}
+  showTooltip
   {icon}
   iconText={iconVerb}
   {iconColor}

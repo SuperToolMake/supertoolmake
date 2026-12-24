@@ -24,7 +24,7 @@ export let schema
 export let editable = true
 export let height = 500
 export let noLabel = false
-export let autoHeight = false
+export let fill = false
 
 function updateQuery({ detail }) {
   query.fields[schema.type] = detail.value
@@ -46,7 +46,7 @@ $: shouldDisplayJsonBox = schema.type === QueryTypes.JSON
     {#if schema.type === QueryTypes.SQL}
       <Editor
         editorHeight={height}
-        {autoHeight}
+        {fill}
         label={noLabel ? null : "Query"}
         mode={sqlEditorMode}
         on:change={updateQuery}
@@ -57,7 +57,7 @@ $: shouldDisplayJsonBox = schema.type === QueryTypes.JSON
     {:else if shouldDisplayJsonBox}
       <Editor
         editorHeight={height}
-        {autoHeight}
+        {fill}
         label={noLabel ? null : "Query"}
         mode="json"
         on:change={updateQuery}

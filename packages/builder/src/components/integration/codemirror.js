@@ -17,6 +17,7 @@ import "codemirror/addon/mode/overlay"
 import "codemirror/theme/tomorrow-night-eighties.css"
 
 // Functional addons
+import "codemirror/addon/display/placeholder"
 import "codemirror/addon/selection/active-line"
 import "codemirror/addon/edit/closebrackets"
 import "codemirror/addon/edit/matchbrackets"

@@ -1,41 +1,32 @@
-<script>
-import { cloneDeep } from "lodash/fp"
-import Table from "@/components/backend/DataTable/Table.svelte"
+<script lang="ts">
+import { Table } from "@supertoolmake/bbui"
+import type { PreviewQueryResponse } from "@supertoolmake/types"
 
-export let schema = {}
-export let rows = []
-export let maxRowsToDisplay = 5
+export let schema: PreviewQueryResponse["schema"]
+export let rows: PreviewQueryResponse["rows"]
+let limit = 50
 
-const rowsPerLoad = 50
-
-let rowsToDisplay
-$: rowsToDisplay = [...cloneDeep(rows).slice(0, maxRowsToDisplay)]
-
-$: additionalRows = Math.max(rows.length - maxRowsToDisplay, 0)
-
-const loadMore = () => {
-  maxRowsToDisplay += rowsPerLoad
-}
-
-// Cast field in query preview response to number if specified by schema
-$: {
-  for (let i = 0; i < rowsToDisplay.length; i++) {
-    let row = rowsToDisplay[i]
-    for (let fieldName of Object.keys(schema)) {
-      if (schema[fieldName] === "number" && !Number.isNaN(Number(row[fieldName]))) {
-        row[fieldName] = Number(row[fieldName])
-      } else {
-        row[fieldName] = row[fieldName]?.toString()
-      }
-    }
-  }
-}
+// Saved schemas retain fields that older versions of the query returned.
+$: columns = new Set(rows.flatMap((row) => Object.keys(row ?? {})))
+$: previewSchema = Object.fromEntries(
+  Array.from(columns, (name) => [name, schema[name] || "string"])
+)
 </script>
 
 <div class="table">
-  <Table {schema} data={rowsToDisplay} allowEditing={false} />
-  {#if additionalRows > 0}
-    <button class="show-more" type="button" on:click={loadMore}>Load more</button>
+  <Table
+    schema={previewSchema}
+    data={rows.slice(0, limit)}
+    compact
+    allowClickRows={false}
+    allowEditRows={false}
+    allowEditColumns={false}
+    autoSortColumns={false}
+  />
+  {#if rows.length > limit}
+    <button class="show-more" type="button" on:click={() => (limit += 50)}
+      >Load more</button
+    >
   {/if}
 </div>
 

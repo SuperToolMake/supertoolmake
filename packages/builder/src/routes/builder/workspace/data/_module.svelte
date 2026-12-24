@@ -125,6 +125,9 @@ onDestroy(() => {
     align-items: stretch;
     height: 0;
   }
+  .data:has(:global(.query-workspace.expanded)) .panel-container {
+    display: none;
+  }
   .panel-container {
     display: flex;
     min-width: 262px;
