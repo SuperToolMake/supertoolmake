@@ -4,43 +4,35 @@ import { onMount } from "svelte"
 import { screenStore, workspaceAppStore } from "@/stores/builder"
 
 $: goto = $gotoStore
-$params
-
-const validate = (id: string) => $workspaceAppStore.workspaceApps.some((app) => app._id === id)
+$: appExists = $workspaceAppStore.workspaceApps.some((app) => app._id === $params.workspaceAppId)
+$: appScreens = $screenStore.screens.filter((s) => s.workspaceAppId === $params.workspaceAppId)
 
 const fallback = () => {
-  const workspaceAppScreens = $screenStore.screens.filter(
-    (s) => s.workspaceAppId === $params.workspaceAppId
-  )
-  if (workspaceAppScreens.length && workspaceAppScreens[0]._id) {
-    screenStore.select(workspaceAppScreens[0]._id)
-    goto("./[screenId]", {
-      screenId: workspaceAppScreens[0]._id,
-    })
+  const screenId = appScreens[0]?._id
+  if (screenId) {
+    screenStore.select(screenId)
+    goto("./[screenId]", { screenId })
     return
   }
 
   goto("../new")
 }
 
-$: if ($screenStore && $params.screenId) {
-  const screenExists = $screenStore.screens.some((s) => s._id === $params.screenId)
-  if (!screenExists) {
-    fallback()
-  }
+$: if ($params.workspaceAppId && !appExists) {
+  goto("../../design", {}, { mode: "replace" })
+}
+
+$: if (appExists && $params.screenId && !appScreens.some((s) => s._id === $params.screenId)) {
+  fallback()
 }
 
 onMount(() => {
-  const id = $params.workspaceAppId
-  const screenId = $params.screenId
-  if (validate(id)) {
-    workspaceAppStore.select(id)
-  } else {
-    goto("../../design")
+  if (!appExists) {
     return
   }
 
-  if (!screenId) {
+  workspaceAppStore.select($params.workspaceAppId)
+  if (!$params.screenId) {
     fallback()
   }
 })

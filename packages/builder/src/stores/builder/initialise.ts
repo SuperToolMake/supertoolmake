@@ -22,7 +22,6 @@ const refreshBuilderData = async () => {
     queries.init(),
     tables.init(),
     roles.fetch(),
-    workspaceAppStore.fetch(),
     workspaceDeploymentStore.fetch(),
   ])
 }
@@ -38,6 +37,8 @@ export const initialiseBuilder = async (pkg: FetchAppPackageResponse, appStore: 
   await Promise.all([
     appStore.syncAppRoutes(),
     componentStore.refreshDefinitions(application?.appId),
+    // The design route checks the current app when the screens are replaced.
+    workspaceAppStore.fetch(),
   ])
   navigationStore.syncAppNavigation(application?.navigation)
   themeStore.syncAppTheme(application)
