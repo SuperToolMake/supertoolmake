@@ -1,11 +1,9 @@
 <script>
 import { Body, Heading, Icon, Input, Layout } from "@supertoolmake/bbui"
-import { createEventDispatcher } from "svelte"
 import DrawerBindableInput from "@/components/common/bindings/DrawerBindableInput.svelte"
 import { readableToRuntimeBinding, runtimeToReadableBinding } from "@/dataBinding"
 
-const dispatch = createEventDispatcher()
-
+export let onChange
 export let bindable = true
 export let queryBindings = []
 export let bindings = []
@@ -20,7 +18,7 @@ function deleteQueryBinding(idx) {
 // The readable binding in the UI gets converted to a UUID value that the client understands
 // for parsing, then converted back so we can display it the readable form in the UI
 function onBindingChange(param, valueToParse) {
-  dispatch("change", {
+  onChange({
     ...customParams,
     [param]: readableToRuntimeBinding(bindings, valueToParse),
   })

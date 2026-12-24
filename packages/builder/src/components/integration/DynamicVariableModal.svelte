@@ -1,9 +1,7 @@
 <script>
 import { Body, Input, Modal, ModalContent } from "@supertoolmake/bbui"
-import { createEventDispatcher } from "svelte"
 
-const dispatch = createEventDispatcher()
-
+export let onChange
 export let dynamicVariables
 export let datasource
 export let binding
@@ -30,7 +28,7 @@ async function saveVariable() {
   name = null
   binding = null
   dynamicVariables[copiedName] = copiedBinding
-  dispatch("change", dynamicVariables)
+  onChange(dynamicVariables)
 }
 
 $: valid = checkValid(dynamicVariables, name)

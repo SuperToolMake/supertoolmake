@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Icon } from "@supertoolmake/bbui"
 import type { PreviewQueryResponse, Query } from "@supertoolmake/types"
+import { onMount } from "svelte"
 import JSONPanel from "./JSONPanel.svelte"
 import PreviewPanel from "./PreviewPanel.svelte"
 
@@ -13,11 +14,34 @@ export let error: string
 export let rest: boolean
 export let showVariables: boolean
 export let collapsed = false
+export let initialView: ResultView | undefined = undefined
 
+interface ResultView {
+  resultTab: string
+  limit: number
+  scrollTop: number
+  scrollLeft: number
+}
+
+const initialLimit = 50
 const primary = rest ? "JSON" : "Preview"
-let resultTab = primary
-let hadResponse = false
+let resultTab = initialView?.resultTab ?? primary
+let hadResponse = !!response
+let limit = initialView?.limit ?? initialLimit
+let output: HTMLDivElement
 
+export function getView(): ResultView {
+  return { resultTab, limit, scrollTop: output.scrollTop, scrollLeft: output.scrollLeft }
+}
+
+onMount(() => {
+  if (initialView) {
+    output.scrollTop = initialView.scrollTop
+    output.scrollLeft = initialView.scrollLeft
+  }
+})
+
+$: if (running) limit = initialLimit
 $: rows = response?.rows || []
 $: code = rest && response?.info?.code
 $: failed = !!error || (code && code >= 400)
@@ -87,7 +111,7 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
       <Icon name={collapsed ? "caret-up" : "caret-down"} size="M" />
     </button>
   </div>
-  <div class="output" inert={collapsed} aria-busy={running}>
+  <div class="output" bind:this={output} inert={collapsed} aria-busy={running}>
     {#if running}
       <div class="empty">Waiting for results…</div>
     {:else if resultTab === "Schema" || resultTab === "Dynamic Variables"}
@@ -112,7 +136,7 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
     {:else if resultTab === "JSON"}
       <JSONPanel data={rows.length === 1 ? rows[0] : rows} />
     {:else}
-      <PreviewPanel {schema} {rows} />
+      <PreviewPanel {schema} {rows} bind:limit />
     {/if}
   </div>
 </section>

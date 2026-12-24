@@ -25,9 +25,10 @@ export let editable = true
 export let height = 500
 export let noLabel = false
 export let fill = false
+export let editor = undefined
 
-function updateQuery({ detail }) {
-  query.fields[schema.type] = detail.value
+function updateQuery(value) {
+  query.fields[schema.type] = value
 }
 
 $: sqlEditorMode = SQLModes[datasource?.source] || DEFAULT_SQL_MODE
@@ -45,22 +46,25 @@ $: shouldDisplayJsonBox = schema.type === QueryTypes.JSON
   {#key query._id}
     {#if schema.type === QueryTypes.SQL}
       <Editor
+        bind:this={editor}
         editorHeight={height}
         {fill}
         label={noLabel ? null : "Query"}
         mode={sqlEditorMode}
-        on:change={updateQuery}
+        entities={datasource?.entities}
+        onChange={updateQuery}
         readOnly={!editable}
         value={query.fields.sql}
         parameters={query.parameters}
       />
     {:else if shouldDisplayJsonBox}
       <Editor
+        bind:this={editor}
         editorHeight={height}
         {fill}
         label={noLabel ? null : "Query"}
         mode="json"
-        on:change={updateQuery}
+        onChange={updateQuery}
         readOnly={!editable}
         value={query.fields.json}
         parameters={query.parameters}

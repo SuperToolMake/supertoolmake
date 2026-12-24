@@ -1,17 +1,15 @@
 <script>
 import { Body } from "@supertoolmake/bbui"
-import { createEventDispatcher } from "svelte"
 import { EditorModes } from "@/components/common/CodeMirrorEditor.svelte"
 import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
 import { RawRestBodyTypes } from "@/constants/backend"
 import CodeEditor from "../common/CodeEditor/CodeEditor.svelte"
 import { keyValueArrayToRecord } from "./query"
 
-const dispatch = createEventDispatcher()
-
 const objectTypes = [RawRestBodyTypes.FORM, RawRestBodyTypes.ENCODED]
 const textTypes = [RawRestBodyTypes.JSON, RawRestBodyTypes.XML, RawRestBodyTypes.TEXT]
 
+export let onChange
 export let requestBody
 export let bodyType
 
@@ -39,20 +37,20 @@ function updateRequestBody(type, text, json) {
 
   if (type === RawRestBodyTypes.NONE) {
     if (requestBody != null) {
-      dispatch("change", { requestBody: null })
+      onChange(null)
     }
     return
   }
 
   if (objectTypes.includes(type)) {
     if (requestBody !== json) {
-      dispatch("change", { requestBody: json })
+      onChange(json)
     }
     return
   }
 
   if (requestBody !== text) {
-    dispatch("change", { requestBody: text })
+    onChange(text)
   }
 }
 
@@ -71,9 +69,7 @@ $: updateRequestBody(bodyType, text, json)
         defaults={requestBody}
         name="param"
         headings
-        on:change={e => {
-          dispatch("change", { requestBody: keyValueArrayToRecord(e.detail) })
-        }}
+        onChange={entries => onChange(keyValueArrayToRecord(entries))}
       />
     {/key}
   {:else if textTypes.includes(bodyType)}
@@ -83,7 +79,7 @@ $: updateRequestBody(bodyType, text, json)
           value={text}
           mode={EditorModes.Handlebars}
           aiEnabled={false}
-          on:change={e => dispatch("change", { requestBody: e.detail })}
+          on:change={e => onChange(e.detail)}
         />
       {/key}
     </div>

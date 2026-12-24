@@ -42,6 +42,7 @@ export let queryId
 
 let editingUrl
 let query, datasource
+let workspace
 let breakQs = {},
   requestBindings = {}
 let response, schema, enabledHeaders
@@ -159,9 +160,9 @@ function buildQuery({
   return newQuery
 }
 
-function onUpdateBody(e) {
+function onUpdateBody(requestBody) {
   if (query) {
-    query.fields.requestBody = e.detail.requestBody
+    query.fields.requestBody = requestBody
   }
 }
 
@@ -189,9 +190,11 @@ async function saveQuery(redirectIfNew = true) {
     notifications.success(`Request saved successfully`)
     if (isNew && redirectIfNew) {
       isModified = false
+      workspace.preservePreview(_id)
       goto(`/builder/workspace/apis/query/[queryId]`, {
         queryId: _id,
       })
+      return { ok: true }
     }
 
     query = getSelectedQuery()
@@ -237,7 +240,6 @@ const validateQuery = () => {
 }
 
 const handleResult = (result) => {
-  response = result
   if (result.rows.length) {
     schema = result.schema
     nestedSchemaFields = result.nestedSchemaFields
@@ -545,10 +547,12 @@ onMount(async () => {
   {dynamicVariables}
   bind:binding={varBinding}
   bind:this={addVariableModal}
-  on:change={saveQuery}
+  onChange={() => saveQuery()}
 />
 {#if query && queryConfig && mounted}
   <QueryWorkspace
+    bind:this={workspace}
+    bind:response
     rest
     query={builtQuery}
     tabs={[
@@ -564,9 +568,9 @@ onMount(async () => {
     save={saveQuery}
     canRun={!!(editingUrl ?? url)}
     canSave={isModified || (editingUrl !== undefined && editingUrl !== url)}
-    on:rename={event => {
+    onRename={name => {
       query.flags.urlName = false
-      query.name = event.detail
+      query.name = name
     }}
     saveHint={hasSchema ? "" : "Send the request first to generate a schema"}
     validate={validateQuery}
@@ -623,8 +627,8 @@ onMount(async () => {
           headings
           bindings={mergedBindings}
           context={bindingPreviewContext}
-          on:change={e => {
-            breakQs = keyValueArrayToRecord(e.detail)
+          onChange={entries => {
+            breakQs = keyValueArrayToRecord(entries)
           }}
         />
       {/key}
@@ -650,7 +654,7 @@ onMount(async () => {
         <RestBodyInput
           bodyType={query.fields.bodyType}
           requestBody={prettyBody}
-          on:change={onUpdateBody}
+          onChange={onUpdateBody}
         />
       </div>
     {:else if tab === "Pagination"}

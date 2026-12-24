@@ -43,7 +43,7 @@ $: parsedHeaders = runtimeToReadableMap(
   <KeyValueBuilder
     bind:this={addHeader}
     object={parsedHeaders}
-    on:change={evt => onDefaultHeaderUpdate(evt.detail)}
+    onChange={onDefaultHeaderUpdate}
     noAddButton
     bindings={restBindings}
   />

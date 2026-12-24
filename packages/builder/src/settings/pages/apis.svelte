@@ -70,7 +70,7 @@ $: hasChanges = initialized && JSON.stringify(config) !== JSON.stringify(origina
     {#if initialized}
       <KeyValueBuilder
         object={config.staticVariables || {}}
-        on:change={(event) => updateStaticVariables(event.detail)}
+        onChange={updateStaticVariables}
       />
     {/if}
   </Layout>

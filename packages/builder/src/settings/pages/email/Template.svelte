@@ -30,13 +30,6 @@ function handleBindingTabSelect(event: TabSelectEvent): void {
   selectedBindingTab = event.detail
 }
 
-// Editor change event interface
-interface EditorChangeEvent {
-  detail: {
-    value: string
-  }
-}
-
 let htmlEditor: QueryEditor | null = null
 let mounted: boolean = false
 let selectedBindingTab: string = ""
@@ -95,9 +88,9 @@ async function fixMountBug(event: TabSelectEvent): Promise<void> {
   }
 }
 
-function handleEditorChange(event: EditorChangeEvent): void {
+function handleEditorChange(value: string): void {
   if (selectedTemplate) {
-    selectedTemplate.contents = event.detail.value
+    selectedTemplate.contents = value
   }
 }
 
@@ -149,7 +142,7 @@ onMount(() => {
               editorHeight={640}
               bind:this={htmlEditor}
               mode="handlebars"
-              on:change={handleEditorChange}
+              onChange={handleEditorChange}
               value={selectedTemplate?.contents}
             />
           </div>

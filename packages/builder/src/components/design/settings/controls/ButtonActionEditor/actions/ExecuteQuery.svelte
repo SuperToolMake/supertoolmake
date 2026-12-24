@@ -94,9 +94,7 @@ $: {
             customParams={parameters.queryParams}
             queryBindings={query.parameters}
             bind:bindings
-            on:change={v => {
-              parameters.queryParams = { ...v.detail }
-            }}
+            onChange={params => (parameters.queryParams = params)}
           />
           <IntegrationQueryEditor
             height={200}

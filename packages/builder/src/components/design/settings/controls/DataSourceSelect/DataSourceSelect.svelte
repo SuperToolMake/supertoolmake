@@ -292,9 +292,7 @@ $: custom = {
           {#if getQueryParams(value).length > 0}
             <BindingBuilder
               customParams={tmpQueryParams}
-              on:change={v => {
-                tmpQueryParams = { ...v.detail }
-              }}
+              onChange={params => (tmpQueryParams = params)}
               queryBindings={getQueryParams(value)}
               bind:bindings
             />

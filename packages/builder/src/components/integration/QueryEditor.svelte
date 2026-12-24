@@ -1,11 +1,10 @@
 <script>
 import { Label } from "@supertoolmake/bbui"
 import { Theme } from "@supertoolmake/types"
-import { createEventDispatcher, onMount } from "svelte"
+import { onMount } from "svelte"
 import { themeStore } from "@/stores/portal"
 import CodeMirror from "./codemirror"
-
-const dispatch = createEventDispatcher()
+import { buildSqlTables, shouldSuggest, showSqlHints } from "./sqlHints"
 
 const THEMES = {
   DARK: "tomorrow-night-eighties",
@@ -14,10 +13,13 @@ const THEMES = {
 
 export let label = undefined
 export let value = ""
+export let onChange
 export let readOnly = false
 export let lineNumbers = true
 export let tab = true
 export let mode
+export let entities = undefined
+export let parameters = []
 export let editorHeight = 500
 export let editorWidth = 640
 export let fill = false
@@ -25,6 +27,10 @@ export let fill = false
 let width
 let height
 $: sqlMode = mode === "sql" || mode?.startsWith("text/x-")
+
+$: tables = buildSqlTables(entities)
+
+const suggest = (editor) => showSqlHints({ editor, tables, parameters, manual: true })
 
 // We have to expose set and update methods, rather
 // than making this state-driven through props,
@@ -106,7 +112,10 @@ let destroyed = false
 async function createEditor(mode) {
   if (destroyed || !CodeMirror) return
 
-  if (editor) editor.toTextArea()
+  if (editor) {
+    editor.closeHint()
+    editor.toTextArea()
+  }
 
   const opts = {
     placeholder: fill && sqlMode ? "Write SQL to query your data…" : "",
@@ -116,9 +125,7 @@ async function createEditor(mode) {
     indentUnit: 2,
     tabSize: 2,
     value: value || "",
-    mode: modes[mode] || {
-      name: mode,
-    },
+    mode: modes[mode] || mode,
 
     readOnly,
     autoCloseBrackets: true,
@@ -134,31 +141,27 @@ async function createEditor(mode) {
 
   if (destroyed) return
 
-  CodeMirror.commands.autocomplete = (cm) => {
-    CodeMirror.showHint(cm, CodeMirror.hint.javascript)
+  if (sqlMode && !readOnly) {
+    opts.extraKeys = { ...opts.extraKeys, "Ctrl-Space": suggest }
   }
 
   editor = CodeMirror.fromTextArea(refs.editor, opts)
   if (sqlMode) editor.addOverlay(bindingOverlay)
 
-  editor.on("change", (instance) => {
+  editor.on("change", (instance, change) => {
     if (!updating_externally) {
-      const value = instance.getValue()
-      dispatch("change", { value })
+      onChange(instance.getValue())
+      if (
+        sqlMode &&
+        !readOnly &&
+        change.origin === "+input" &&
+        !instance.state.completionActive &&
+        shouldSuggest(instance)
+      ) {
+        showSqlHints({ editor: instance, tables, parameters })
+      }
     }
   })
-
-  // editor.on("cursorActivity", function() {
-  //   editor.showHint({
-  //     hint: function() {
-  //       return {
-  //         from: editor.getDoc().getCursor(),
-  //         to: editor.getDoc().getCursor(),
-  //         list: completions,
-  //       }
-  //     },
-  //   })
-  // })
 
   editor.refresh()
 }
@@ -176,7 +179,10 @@ onMount(() => {
 
   return () => {
     destroyed = true
-    if (editor) editor.toTextArea()
+    if (editor) {
+      editor.closeHint()
+      editor.toTextArea()
+    }
   }
 })
 </script>
@@ -251,5 +257,47 @@ onMount(() => {
   div.sqlMode :global(span.cm-binding) {
     color: #6e99c4 !important;
     font-weight: 400 !important;
+  }
+
+  :global(.CodeMirror-hints.sql-hints) {
+    min-width: 225px;
+    max-width: min(420px, 95vw);
+    max-height: 248px;
+    padding: 4px;
+    border: 1px solid var(--grey-3);
+    border-radius: 8px;
+    background: var(--background);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+    font: 13px var(--font-mono);
+  }
+  :global(.sql-hints .CodeMirror-hint) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 9px;
+    height: 30px;
+    color: var(--ink);
+    border-radius: 4px;
+  }
+  :global(.sql-hints .CodeMirror-hint:hover) {
+    background: var(--background-alt);
+  }
+  :global(.sql-hints li.CodeMirror-hint-active) {
+    background: var(--grey-3);
+  }
+  :global(.sql-hints i) {
+    font-size: 16px;
+    color: var(--grey-7);
+  }
+  :global(.sql-hints span),
+  :global(.sql-hints small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :global(.sql-hints small) {
+    margin-left: auto;
+    padding-left: 12px;
+    font: 12px var(--font-sans);
+    color: var(--grey-7);
   }
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Checkbox, Input, notifications, Select } from "@supertoolmake/bbui"
 import { Utils } from "@supertoolmake/frontend-core"
-import { goto } from "@roxi/routify"
+import { goto as gotoStore } from "@roxi/routify"
 import { cloneDeep } from "lodash/fp"
 import IntegrationQueryEditor from "@/components/integration/index.svelte"
 import BindingBuilder from "@/components/integration/QueryViewerBindingBuilder.svelte"
@@ -22,6 +22,8 @@ import type {
 } from "@supertoolmake/types"
 
 export let query: Query
+$: goto = $gotoStore
+
 let queryHash = ""
 let schemaHash = ""
 
@@ -29,6 +31,8 @@ let saving = false
 let modified = false
 
 let newQuery: Query
+let queryEditor: QueryEditor | undefined
+let workspace: QueryWorkspace
 
 let datasource: Datasource
 let integration: Integration
@@ -113,7 +117,8 @@ async function saveQuery() {
     modified = false
     notifications.success("Query saved successfully")
     if (isNew && response?._id) {
-      $goto(`../../${response._id}`)
+      workspace.preservePreview(response._id)
+      goto("../../../[queryId]", { queryId: response._id })
     }
   } catch (error) {
     notifications.error(getErrorMessage(error) || "Error saving query")
@@ -124,7 +129,7 @@ async function saveQuery() {
 
 function resetDependentFields() {
   if (newQuery.fields.extra) {
-    newQuery.fields.extra = {} as Query["fields"]["extra"]
+    newQuery.fields.extra = {}
   }
 }
 
@@ -193,12 +198,14 @@ $: debouncedCheckIsModified(newQuery)
 
 {#key query._id || query.datasourceId}
   <QueryWorkspace
+    bind:this={workspace}
     query={{ ...newQuery, schema }}
     {tabs}
     {saving}
     save={saveQuery}
+    focusQuery={queryEditor?.focus}
     canSave={modified}
-    on:rename={event => (newQuery.name = event.detail)}
+    onRename={name => (newQuery.name = name)}
     onResult={handleResult}
     let:tab
   >
@@ -214,6 +221,7 @@ $: debouncedCheckIsModified(newQuery)
     </svelte:fragment>
     {#if tab === "Query"}
       <IntegrationQueryEditor
+        bind:editor={queryEditor}
         noLabel
         {datasource}
         bind:query={newQuery}
@@ -234,15 +242,11 @@ $: debouncedCheckIsModified(newQuery)
       <div class="settings">
         <BindingBuilder
           queryBindings={newQuery.parameters}
-          on:change={e => {
-            newQuery.parameters = e.detail.map(
-              (binding: { name: string; value: string }) => {
-                return {
-                  name: binding.name,
-                  default: binding.value,
-                }
-              }
-            )
+          onChange={(bindings: { name: string; value: string }[]) => {
+            newQuery.parameters = bindings.map(({ name, value }) => ({
+              name,
+              default: value,
+            }))
           }}
         />
       </div>
@@ -279,7 +283,7 @@ $: debouncedCheckIsModified(newQuery)
         mode="js"
         fill
         value={newQuery.transformer || ""}
-        on:change={e => (newQuery.transformer = e.detail.value)}
+        onChange={(value: string) => (newQuery.transformer = value)}
       />
     {/if}
     <svelte:fragment slot="result">

@@ -3,6 +3,7 @@ import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
 import { getUserBindings } from "@/dataBinding"
 
 export let queryBindings = []
+export let onChange
 
 const userBindings = getUserBindings()
 
@@ -22,5 +23,5 @@ let internalBindings = queryBindings.reduce((acc, binding) => {
   valuePlaceholder="Default"
   bindings={[...userBindings]}
   allowHelpers={false}
-  on:change
+  {onChange}
 />

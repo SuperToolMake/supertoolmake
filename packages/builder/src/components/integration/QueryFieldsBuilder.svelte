@@ -8,10 +8,6 @@ export let fields = {}
 export let schema
 export let editable
 
-function updateCustomFields({ detail }) {
-  fields.customData = detail.value
-}
-
 function getDisplayName(field) {
   let name
   if (schema.fields[field]?.display) {
@@ -40,7 +36,7 @@ $: schemaKeys = Object.keys(schema?.fields || {})
           <Label extraSmall grey>{getDisplayName(field)}</Label>
           <Editor
             mode="json"
-            on:change={({ detail }) => (fields[field] = detail.value)}
+            onChange={value => (fields[field] = value)}
             readOnly={!editable}
             value={fields[field]}
           />
@@ -65,7 +61,7 @@ $: schemaKeys = Object.keys(schema?.fields || {})
   <Editor
     label="Query"
     mode="json"
-    on:change={updateCustomFields}
+    onChange={value => (fields.customData = value)}
     readOnly={!editable}
     value={fields.customData}
   />

@@ -4,7 +4,7 @@ import type { PreviewQueryResponse } from "@supertoolmake/types"
 
 export let schema: PreviewQueryResponse["schema"]
 export let rows: PreviewQueryResponse["rows"]
-let limit = 50
+export let limit: number
 
 // Saved schemas retain fields that older versions of the query returned.
 $: columns = new Set(rows.flatMap((row) => Object.keys(row ?? {})))

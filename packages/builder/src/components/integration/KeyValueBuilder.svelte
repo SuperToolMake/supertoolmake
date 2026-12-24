@@ -9,12 +9,10 @@ import {
   Select,
   Toggle,
 } from "@supertoolmake/bbui"
-import { createEventDispatcher } from "svelte"
 import DrawerBindableInput from "@/components/common/bindings/DrawerBindableInput.svelte"
 import { lowercase } from "@/helpers"
 
-const dispatch = createEventDispatcher()
-
+export let onChange: ((entries: typeof fields) => void) | undefined = undefined
 export let defaults: Record<string, unknown> | undefined = undefined
 export let object: Record<string, unknown> = defaults || {}
 export let activity: Record<string, boolean> = {}
@@ -86,7 +84,7 @@ function changed() {
     }
   }
   activity = newActivity
-  dispatch("change", fields)
+  onChange?.(fields)
 }
 
 function isJsonArray(value: any) {

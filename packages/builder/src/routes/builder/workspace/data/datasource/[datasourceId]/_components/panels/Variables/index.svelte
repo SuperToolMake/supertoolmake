@@ -59,7 +59,7 @@ $: templateStaticVariableKeys = getTemplateStaticVariableKeys(datasource)
         headings
         object={localUpdatedDatasource?.config?.staticVariables || {}}
         lockedKeys={templateStaticVariableKeys}
-        on:change={({ detail }) => handleStaticChange(detail)}
+        onChange={handleStaticChange}
       />
     </Layout>
     <Layout noPadding gap="XS">

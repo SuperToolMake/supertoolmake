@@ -2,7 +2,7 @@
 import { Icon, Label } from "@supertoolmake/bbui"
 import type { PreviewQueryResponse, Query } from "@supertoolmake/types"
 import { ValidQueryNameRegex } from "@supertoolmake/shared-core"
-import { createEventDispatcher, onDestroy, tick } from "svelte"
+import { getContext, onDestroy, tick } from "svelte"
 import { getErrorMessage } from "@/helpers/errors"
 import { queries } from "@/stores/builder"
 import AccessLevelSelect from "./AccessLevelSelect.svelte"
@@ -19,25 +19,61 @@ export let canSave: boolean
 export let saveHint = ""
 export let save: () => Promise<unknown>
 export let validate: (() => void) | undefined = undefined
+export let onRename: (name: string) => void
 export let onResult: (response: PreviewQueryResponse) => void
 export let showVariables = false
+export let focusQuery: (() => void) | undefined = undefined
 
-const dispatch = createEventDispatcher<{ rename: string }>()
-let selected = initialTab
+interface SavedPreview {
+  queryId: string
+  response?: PreviewQueryResponse
+  elapsed: number
+  error: string
+  lastRequest?: string
+  selected: string
+  collapsed: boolean
+  expanded: boolean
+  view: ReturnType<QueryResults["getView"]>
+}
+
+// The first save opens a different route. Hand the preview to that editor only.
+const transfer = getContext<{ pending?: SavedPreview } | undefined>("query-preview")
+const pending = transfer?.pending
+const restored = pending?.queryId === query._id ? pending : undefined
+const initialView = restored?.view
+if (transfer) transfer.pending = undefined
+
+let selected = restored?.selected ?? initialTab
 const splitKey = "query-editor-height-percent"
 const limitSplit = (value: number) => Math.max(20, Math.min(80, value))
 const shortcut = /Mac/.test(navigator.platform) ? "⌘ ↵" : "Ctrl ↵"
 let split = limitSplit(Number(localStorage.getItem(splitKey)) || 54)
 let workspace: HTMLDivElement
 let stack: HTMLDivElement
-let expanded = false
-let collapsed = false
+let results: QueryResults
+let expanded = restored?.expanded ?? false
+let collapsed = restored?.collapsed ?? false
 let running = false
 let destroyed = false
-let response: PreviewQueryResponse | undefined
-let error = ""
-let elapsed = 0
-let lastRequest: string | undefined
+export let response: PreviewQueryResponse | undefined = restored?.response
+let error = restored?.error ?? ""
+let elapsed = restored?.elapsed ?? 0
+let lastRequest = restored?.lastRequest
+
+export function preservePreview(queryId: string) {
+  if (!transfer || (!response && !error)) return
+  transfer.pending = {
+    queryId,
+    response,
+    elapsed,
+    error,
+    lastRequest,
+    selected,
+    collapsed,
+    expanded,
+    view: results.getView(),
+  }
+}
 
 $: invalidName = !rest && !ValidQueryNameRegex.test(query.name)
 
@@ -46,6 +82,13 @@ function focusNewName(input: HTMLInputElement) {
     input.focus()
     input.select()
   }
+}
+
+function handleNameKeyDown(event: KeyboardEvent) {
+  if (query._id || !focusQuery || event.key !== "Tab") return
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+  event.preventDefault()
+  focusQuery()
 }
 
 $: if (!tabs.includes(selected)) selected = tabs[0]
@@ -132,10 +175,11 @@ function resizeWithKeys(event: KeyboardEvent) {
           placeholder={rest ? "Untitled request" : "Untitled query"}
           value={query.name || ""}
           use:focusNewName
-          on:input={event => dispatch("rename", event.currentTarget.value)}
+          on:keydown={handleNameKeyDown}
+          on:input={event => onRename(event.currentTarget.value)}
           on:blur={event => {
             const value = event.currentTarget.value
-            if (value !== value.trim()) dispatch("rename", value.trim())
+            if (value !== value.trim()) onRename(value.trim())
           }}
           aria-invalid={invalidName}
         />
@@ -222,6 +266,8 @@ function resizeWithKeys(event: KeyboardEvent) {
         on:keydown={resizeWithKeys}
       ></div>
       <QueryResults
+        bind:this={results}
+        {initialView}
         bind:collapsed
         {response}
         {running}
