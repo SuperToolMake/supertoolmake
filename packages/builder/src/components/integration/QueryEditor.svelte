@@ -96,11 +96,13 @@ const modes = {
 
 const bindingOverlay = {
   token(stream) {
-    if (stream.match(/\{\{[^}]*\}\}/)) {
+    if (stream.match(/^\{\{[^{}]*\}\}/)) {
       return "binding"
     }
 
-    while (!stream.match(/\{\{/, false) && stream.next() != null) {}
+    // Always advance past an incomplete binding before looking for the next one.
+    stream.next()
+    stream.eatWhile(/[^{]/)
     return null
   },
 }
