@@ -104,6 +104,23 @@ describe("published apps in the single workspace", () => {
         })
       ).workspaceApp
       const [welcomeScreen] = await config.api.screen.list()
+      expect(welcomeScreen).toMatchObject({
+        workspaceAppId: welcome._id,
+        routing: { route: "/", roleId: "BASIC", homeScreen: true },
+        showNavigation: true,
+        width: "Max",
+        screenBackground: "#0B111B",
+      })
+      expect(welcome.navigation).toMatchObject({
+        navigation: "Top",
+        title: "SuperToolMake",
+        navBackground: welcomeScreen.screenBackground,
+        logoHeight: 28,
+        logoLinkUrl: expect.stringMatching(/\/docs\/$/),
+        openLogoLinkInNewTab: true,
+        links: [],
+      })
+      expect(welcome.navigation.logoUrl).toBeUndefined()
       firstScreenId = welcomeScreen._id!
     } else {
       firstApp = (

@@ -1,67 +1,62 @@
 import { cache } from "@supertoolmake/backend-core"
 import env from "../../environment"
-import ipLockout from "../ipLockout"
+import ipLockout, { recordIpFailure } from "../ipLockout"
 
 jest.mock("@supertoolmake/backend-core", () => ({
   cache: {
+    get: jest.fn(),
     increment: jest.fn(),
   },
 }))
 
 describe("ipLockout middleware", () => {
-  let ctx: any
-  let next: jest.Mock
+  const ip = "1.2.3.4"
+  const key = `auth:login:ip:${ip}`
+  const ctx = {
+    ip,
+    set: jest.fn(),
+    throw: jest.fn((...args: unknown[]): never => {
+      throw new Error(String(args[1]))
+    }),
+  }
+  const next = jest.fn()
 
   beforeEach(() => {
-    ctx = {
-      ip: "1.2.3.4",
-      set: jest.fn(),
-      throw: jest.fn(),
-    }
-    next = jest.fn()
     jest.clearAllMocks()
   })
 
-  it("should call next if no IP is present", async () => {
-    ctx.ip = ""
+  it("skips the IP counter without a source IP", async () => {
+    await ipLockout({ ...ctx, ip: "" }, next)
+    await recordIpFailure("")
+
+    expect(next).toHaveBeenCalled()
+    expect(cache.get).not.toHaveBeenCalled()
+    expect(cache.increment).not.toHaveBeenCalled()
+  })
+
+  it("allows a login below the failure limit without refreshing the counter", async () => {
+    jest.mocked(cache.get).mockResolvedValue(env.LOGIN_IP_LOCKOUT_LIMIT - 1)
 
     await ipLockout(ctx, next)
 
+    expect(cache.get).toHaveBeenCalledWith(key)
     expect(next).toHaveBeenCalled()
-    expect(ctx.throw).not.toHaveBeenCalled()
+    expect(cache.increment).not.toHaveBeenCalled()
   })
 
-  it("should call next when count is below the limit", async () => {
-    jest.mocked(cache.increment).mockResolvedValue(1)
+  it("increments the IP counter with an expiry on failure", async () => {
+    await recordIpFailure(ip)
 
-    await ipLockout(ctx, next)
-
-    expect(cache.increment).toHaveBeenCalledWith("auth:login:ip:1.2.3.4", env.LOGIN_LOCKOUT_SECONDS)
-    expect(next).toHaveBeenCalled()
-    expect(ctx.throw).not.toHaveBeenCalled()
+    expect(cache.increment).toHaveBeenCalledWith(key, env.LOGIN_LOCKOUT_SECONDS)
   })
 
-  it("should call next when count equals the limit", async () => {
-    jest.mocked(cache.increment).mockResolvedValue(env.LOGIN_IP_LOCKOUT_LIMIT)
-
-    await ipLockout(ctx, next)
-
-    expect(next).toHaveBeenCalled()
-    expect(ctx.throw).not.toHaveBeenCalled()
-  })
-
-  it("should throw 429 with Retry-After when count exceeds the limit", async () => {
-    jest.mocked(cache.increment).mockResolvedValue(env.LOGIN_IP_LOCKOUT_LIMIT + 1)
-
-    ctx.throw = jest.fn().mockImplementation((status, message) => {
-      const error = new Error(message)
-      ;(error as any).status = status
-      throw error
-    })
+  it("blocks at the failure limit without extending the lockout", async () => {
+    jest.mocked(cache.get).mockResolvedValue(env.LOGIN_IP_LOCKOUT_LIMIT)
 
     await expect(ipLockout(ctx, next)).rejects.toThrow("Too many login attempts. Try again later.")
 
     expect(next).not.toHaveBeenCalled()
+    expect(cache.increment).not.toHaveBeenCalled()
     expect(ctx.set).toHaveBeenCalledWith("Retry-After", String(env.LOGIN_LOCKOUT_SECONDS))
     expect(ctx.throw).toHaveBeenCalledWith(429, "Too many login attempts. Try again later.")
   })
