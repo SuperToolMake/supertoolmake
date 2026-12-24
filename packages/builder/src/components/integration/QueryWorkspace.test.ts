@@ -50,6 +50,18 @@ describe("Query workspace", () => {
     localStorage.clear()
   })
 
+  it("focuses the name of a new REST request and forwards Tab to the URL field", async () => {
+    const focusQuery = vi.fn()
+    const { rerender } = renderWorkspace({ rest: true })
+    await rerender({ focusQuery })
+    const name = screen.getByRole("textbox", { name: "Query name" })
+    expect(document.activeElement).toBe(name)
+
+    await fireEvent.keyDown(name, { key: "Tab" })
+
+    expect(focusQuery).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     { _id: undefined, shiftKey: false, calls: 1 },
     { _id: undefined, shiftKey: true, calls: 0 },

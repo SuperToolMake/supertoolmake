@@ -107,7 +107,7 @@ $: style = getStyle(indentLevel)
 
     <slot name="icon" />
     {#if iconText}
-      <div class="iconText" style={iconColor ? `color: ${iconColor};` : ""}>
+      <div class="iconText" style:--icon-color={iconColor || "currentColor"}>
         {iconText}
       </div>
     {:else if icon}
@@ -212,6 +212,7 @@ $: style = getStyle(indentLevel)
     --avatars-background: var(--spectrum-global-color-gray-300);
     border-radius: 8px;
   }
+  .nav-item:focus-within .actions,
   .nav-item:hover .actions,
   .hovering .actions,
   .nav-item.withActions.actionsOpen .actions,
@@ -287,7 +288,11 @@ $: style = getStyle(indentLevel)
   .icon.arrow.opened {
     transform: rotate(90deg);
   }
+  :global(.spectrum--light) .iconText {
+    color: color-mix(in srgb, var(--icon-color) 54%, black);
+  }
   .iconText {
+    color: var(--icon-color);
     display: inline-flex;
     font-size: var(--spectrum-global-dimension-font-size-50);
     font-weight: 600;

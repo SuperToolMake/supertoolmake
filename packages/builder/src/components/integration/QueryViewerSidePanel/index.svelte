@@ -13,6 +13,7 @@ export let elapsed: number
 export let previous: boolean
 export let error: string
 export let rest: boolean
+export let shortcut: string
 export let showVariables: boolean
 export let collapsed = false
 export let initialView: ResultView | undefined = undefined
@@ -152,9 +153,11 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
       </details>
     {:else if !response}
       <div class="empty">
-        {rest
-          ? "Send a request to see the response."
-          : "Run your query to see results."}
+        <div class="prompt">
+          <Icon name={rest ? "paper-plane-tilt" : "play"} size="L" />
+          <span>{rest ? "Send a request to get started." : "Run your query to see results."}</span>
+          <kbd>{shortcut}</kbd>
+        </div>
       </div>
     {:else if resultTab === "Raw" || resultTab === "Headers"}
       <div class="fields"><slot {resultTab} /></div>
@@ -267,6 +270,19 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
     place-items: center;
     color: var(--grey-6);
     height: 100%;
+  }
+  .prompt {
+    color: var(--grey-7);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  kbd {
+    padding: 2px 5px;
+    border: 1px solid var(--grey-3);
+    border-radius: 4px;
+    font: 12px var(--font-sans);
   }
   .fields,
   details {

@@ -1,5 +1,5 @@
 <script>
-import { Body, Input, Layout, notifications, RadioGroup, Select } from "@supertoolmake/bbui"
+import { Body, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
 import { goto as gotoStore, params } from "@roxi/routify"
 import { cloneDeep } from "lodash/fp"
 import { onMount } from "svelte"
@@ -7,7 +7,6 @@ import { EditorModes } from "@/components/common/CodeEditor"
 import CodeEditor from "@/components/common/CodeEditor/CodeEditor.svelte"
 import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
 import {
-  RestBodyTypes as bodyTypes,
   PaginationLocations,
   PaginationTypes,
   RawRestBodyTypes,
@@ -41,6 +40,7 @@ $params
 export let queryId
 
 let editingUrl
+let urlField
 let query, datasource
 let workspace
 let breakQs = {},
@@ -386,7 +386,6 @@ $: verbOptions = Object.keys(queryConfig || {}).map((verb) => {
   return {
     value: verb,
     label,
-    colour: customQueryIconColor(verb),
   }
 })
 $: url = buildUrl(query?.fields?.path, breakQs)
@@ -566,6 +565,7 @@ onMount(async () => {
     initialTab={isGet ? "Params" : "Body"}
     {saving}
     save={saveQuery}
+    focusQuery={() => urlField.querySelector("input")?.focus()}
     canRun={!!(editingUrl ?? url)}
     canSave={isModified || (editingUrl !== undefined && editingUrl !== url)}
     onRename={name => {
@@ -579,16 +579,15 @@ onMount(async () => {
     let:tab
   >
     <div slot="request" class="url-block">
-      <div class="verb">
+      <div class="verb" style:--method-color={customQueryIconColor(query.queryVerb)}>
         <Select
           bind:value={query.queryVerb}
           options={verbOptions}
-          getOptionValue={option => option.value}
-          getOptionLabel={option => option.label}
-          getOptionColour={option => option.colour}
+          placeholder={false}
+          tooltip="HTTP method"
         />
       </div>
-      <div class="url">
+      <div class="url" bind:this={urlField}>
         <Input
           on:input={event => (editingUrl = event.currentTarget.value)}
           on:blur={urlChanged}
@@ -643,20 +642,13 @@ onMount(async () => {
         context={bindingPreviewContext}
       />
     {:else if tab === "Body"}
-      <div class="request-body">
-        <RadioGroup
-          bind:value={query.fields.bodyType}
-          options={isGet ? [bodyTypes[0]] : bodyTypes}
-          direction="horizontal"
-          getOptionLabel={option => option.name}
-          getOptionValue={option => option.value}
-        />
-        <RestBodyInput
-          bodyType={query.fields.bodyType}
-          requestBody={prettyBody}
-          onChange={onUpdateBody}
-        />
-      </div>
+      <RestBodyInput
+        bind:bodyType={query.fields.bodyType}
+        requestBody={prettyBody}
+        bindings={customRequestBindings}
+        {isGet}
+        onChange={onUpdateBody}
+      />
     {:else if tab === "Pagination"}
       <div class="pagination">
         <Select
@@ -749,7 +741,6 @@ onMount(async () => {
   .url-block {
     display: flex;
     align-items: center;
-    gap: var(--spacing-s);
     padding-bottom: 6px;
   }
   .url {
@@ -757,10 +748,28 @@ onMount(async () => {
     min-width: 0;
   }
   .verb {
-    width: 112px;
+    width: 98px;
+  }
+  .verb :global(.spectrum-Picker) {
+    border-radius: 6px 0 0 6px;
+    border-color: var(--grey-4);
+  }
+  .verb :global(.picker-label-text) {
+    color: var(--method-color);
+    font-weight: 600;
+  }
+  :global(.spectrum--light) .verb :global(.picker-label-text) {
+    color: color-mix(in srgb, var(--method-color) 54%, black);
+  }
+  .url :global(.spectrum-Textfield) {
+    border-radius: 0 6px 6px 0;
+    margin-left: -1px;
+  }
+  .verb:focus-within {
+    z-index: 1;
   }
   .auth {
-    max-width: 35%;
+    margin-left: var(--spacing-s);
   }
   .auth :global(button) {
     max-width: 100%;
@@ -774,11 +783,6 @@ onMount(async () => {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--spacing-m);
-  }
-  .request-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
   }
   .embed {
     height: 100%;

@@ -1,48 +1,40 @@
-<script>
-import { Layout } from "@supertoolmake/bbui"
-import { datasources, queries } from "@/stores/builder"
-import { WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
+<script lang="ts">
+import { WORKSPACE_API_CONFIG_ID, type Query } from "@supertoolmake/types"
+import { goto as gotoStore } from "@roxi/routify"
+import NavItem from "@/components/common/NavItem.svelte"
+import { IntegrationTypes } from "@/constants/backend"
+import AddQueryButton from "./AddQueryButton.svelte"
 import QueryNavItem from "./QueryNavItem.svelte"
 
-export let searchTerm
+export let queries: Query[]
+export let searching: boolean
 
 const datasource = {
   _id: WORKSPACE_API_CONFIG_ID,
-  source: "REST",
-  name: "APIs",
+  source: IntegrationTypes.REST,
+  name: "REST",
 }
 
-$: restDatasourceIds = new Set(
-  ($datasources.list || []).filter((source) => source.source === "REST").map((source) => source._id)
-)
-$: restQueries = $queries.list.filter(
-  (query) =>
-    query.datasourceId === WORKSPACE_API_CONFIG_ID || restDatasourceIds.has(query.datasourceId)
-)
-$: filteredQueries = restQueries.filter(
-  (query) => !searchTerm || query.name?.toLowerCase().includes(searchTerm.toLowerCase())
-)
+let expanded = true
+$: goto = $gotoStore
+$: opened = searching || expanded
+const toggle = () => {
+  expanded = !expanded
+}
 </script>
 
-<div class="queries">
-  {#each filteredQueries as query}
-    <QueryNavItem {datasource} {query} indentLevel={0} />
+<NavItem
+  text={datasource.name}
+  icon="globe-simple"
+  withArrow
+  {opened}
+  on:click={toggle}
+  on:iconClick={toggle}
+>
+  <AddQueryButton label="New REST request" onAdd={() => goto("./query/new")} />
+</NavItem>
+{#if opened}
+  {#each queries as query (query._id)}
+    <QueryNavItem {datasource} {query} />
   {/each}
-</div>
-
-{#if searchTerm && filteredQueries.length === 0}
-  <Layout paddingY="none" paddingX="L">
-    <div class="no-results">There aren't any APIs matching that name</div>
-  </Layout>
 {/if}
-
-<style>
-  .queries {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .no-results {
-    color: var(--spectrum-global-color-gray-600);
-  }
-</style>

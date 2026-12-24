@@ -1,10 +1,9 @@
 <script lang="ts">
-import { Divider, Layout } from "@supertoolmake/bbui"
+import { Layout } from "@supertoolmake/bbui"
 import { WORKSPACE_API_CONFIG_ID, type Datasource } from "@supertoolmake/types"
 import { goto as gotoStore, isActive } from "@roxi/routify"
 import { onMount } from "svelte"
 import DatasourceNavigator from "@/components/backend/DatasourceNavigator/DatasourceNavigator.svelte"
-import RestQueryNavigator from "@/components/backend/DatasourceNavigator/RestQueryNavigator.svelte"
 import NavHeader from "@/components/common/NavHeader.svelte"
 import { getHorizontalResizeActions } from "@/components/common/resizable"
 import TopBar from "@/components/common/TopBar.svelte"
@@ -49,13 +48,11 @@ onMount(() => {
   loadPanelWidth()
 })
 
-$: restQueries = ($queries.list || []).filter(
-  (query) =>
-    ($datasources.list || []).some(
-      (datasource) =>
-        datasource._id === query.datasourceId && datasource.source === IntegrationTypes.REST
-    ) || query.datasourceId === WORKSPACE_API_CONFIG_ID
-)
+$: restDatasourceIds = new Set([
+  WORKSPACE_API_CONFIG_ID,
+  ...$datasources.list.filter((ds) => ds.source === IntegrationTypes.REST).map((ds) => ds._id),
+])
+$: restQueries = $queries.list.filter((query) => restDatasourceIds.has(query.datasourceId))
 $: hasRestQueries = restQueries.length > 0
 
 $: nonSqlDatasources = ($datasources.list || []).filter(datasourceFilter)
@@ -64,7 +61,11 @@ $: hasNonSqlDatasources = nonSqlDatasources.length > 0
 const APIS_BASE_ROUTE = "/builder/workspace/apis"
 
 $: shouldRedirectToNew =
-  !(hasNonSqlDatasources || hasRestQueries || $isActive("./new")) && $isActive(APIS_BASE_ROUTE)
+  !hasNonSqlDatasources &&
+  !hasRestQueries &&
+  !$isActive("./new") &&
+  !$isActive("./query/new") &&
+  $isActive(APIS_BASE_ROUTE)
 
 $: if (shouldRedirectToNew) {
   goto("./new")
@@ -88,20 +89,13 @@ $: if (shouldRedirectToNew) {
               }}
             />
           </span>
-          <Layout paddingX="L" paddingY="none" gap="S">
-            {#if hasRestQueries}
-              <RestQueryNavigator searchTerm={searchValue} />
-            {/if}
-            {#if hasRestQueries && hasNonSqlDatasources}
-              <Divider size="S" noMargin />
-            {/if}
-            {#if hasNonSqlDatasources}
-              <DatasourceNavigator
-                searchTerm={searchValue}
-                {datasourceFilter}
-                datasourceSort={sortByDatasourceName}
-              />
-            {/if}
+          <Layout paddingX="L" paddingY="none">
+            <DatasourceNavigator
+              searchTerm={searchValue}
+              {restQueries}
+              {datasourceFilter}
+              datasourceSort={sortByDatasourceName}
+            />
           </Layout>
         </Panel>
         <div class="divider">

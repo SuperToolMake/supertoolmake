@@ -14,12 +14,14 @@ import {
 import DatasourceNavItem from "./DatasourceNavItem/DatasourceNavItem.svelte"
 import { enrichDatasources } from "./datasourceUtils"
 import QueryNavItem from "./QueryNavItem.svelte"
+import RestQueryNavigator from "./RestQueryNavigator.svelte"
 
 $goto
 $isActive
 $params
 
 export let searchTerm
+export let restQueries = undefined
 export let datasourceFilter = (_) => true
 export let datasourceSort
 let toggledDatasources = {}
@@ -67,10 +69,17 @@ onMount(() => {
   }
 })
 
-$: showNoResults = searchTerm && !enrichedDataSources.find((ds) => ds.show)
+$: visibleRestQueries = restQueries?.filter(
+  (query) => !searchTerm || query.name?.toLowerCase().includes(searchTerm.toLowerCase())
+)
+$: showNoResults =
+  searchTerm && !visibleRestQueries?.length && !enrichedDataSources.some((ds) => ds.show)
 </script>
 
 <div class="hierarchy-items-container">
+  {#if visibleRestQueries?.length}
+    <RestQueryNavigator queries={visibleRestQueries} searching={!!searchTerm} />
+  {/if}
   {#each displayedDatasources.filter(ds => ds.show) as datasource}
     <DatasourceNavItem
       {datasource}
@@ -87,7 +96,7 @@ $: showNoResults = searchTerm && !enrichedDataSources.find((ds) => ds.show)
   {#if showNoResults}
     <Layout paddingY="none" paddingX="L">
       <div class="no-results">
-        There aren't any datasources matching that name
+        {restQueries ? "No matching APIs" : "There aren't any datasources matching that name"}
       </div>
     </Layout>
   {/if}

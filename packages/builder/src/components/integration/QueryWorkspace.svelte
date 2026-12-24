@@ -78,7 +78,7 @@ export function preservePreview(queryId: string) {
 $: invalidName = !rest && !ValidQueryNameRegex.test(query.name)
 
 function focusNewName(input: HTMLInputElement) {
-  if (!rest && !query._id) {
+  if (!query._id) {
     input.focus()
     input.select()
   }
@@ -220,17 +220,27 @@ function resizeWithKeys(event: KeyboardEvent) {
         {/each}
       </div>
       <div class="actions">
-        <button class="run" disabled={busy || !canRun} on:click={run}>
+        <button
+          class="run"
+          class:muted={running || !canRun}
+          disabled={busy || !canRun}
+          on:click={run}
+        >
           <Icon name="play" size="M" />
           {running ? "Running…" : action}
           <kbd>{shortcut}</kbd>
         </button>
         <button
+          class="save"
+          aria-busy={saving}
           title={saveHint}
           disabled={busy || !canSave || !query.name?.trim() || invalidName}
           on:click={() => save()}
         >
-          <Icon name="floppy-disk" size="S" />{saving ? "Saving…" : "Save"}
+          <span class="save-icon">
+            <Icon name={saving ? "circle-notch" : "floppy-disk"} size="S" hidden />
+          </span>
+          Save
         </button>
       </div>
     </div>
@@ -268,6 +278,7 @@ function resizeWithKeys(event: KeyboardEvent) {
       <QueryResults
         bind:this={results}
         {initialView}
+        {shortcut}
         bind:collapsed
         {response}
         {running}
@@ -333,6 +344,17 @@ function resizeWithKeys(event: KeyboardEvent) {
   .title {
     flex: 1 1 240px;
     min-width: 0;
+    gap: 6px;
+  }
+  .title :global(.spectrum-Picker) {
+    padding-inline: 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--grey-2);
+  }
+  .title :global(.spectrum-Picker:hover),
+  .title :global(.spectrum-Picker.is-open) {
+    background: var(--grey-3);
   }
   .invalid {
     color: var(--spectrum-global-color-red-600);
@@ -348,7 +370,7 @@ function resizeWithKeys(event: KeyboardEvent) {
     border-radius: 5px;
     padding: 5px;
     margin-left: -6px;
-    min-width: min(100px, 100%);
+    min-width: min(3ch, 100%);
     width: 340px;
     max-width: 100%;
     text-overflow: ellipsis;
@@ -417,12 +439,31 @@ function resizeWithKeys(event: KeyboardEvent) {
     padding: 0 7px;
   }
   .expand:hover,
+  .save[aria-busy="true"]:hover,
   .actions button:hover:enabled {
     background: var(--grey-2);
   }
   .actions button {
     border: 1px solid var(--grey-3);
     color: var(--ink);
+  }
+  .save[aria-busy="true"] {
+    opacity: 1;
+    cursor: pointer;
+  }
+  .save-icon {
+    width: 16px;
+    height: 16px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .save[aria-busy="true"] .save-icon {
+      animation: spin 800ms linear infinite;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
   }
   .actions button.run {
     background: var(--grey-2);
@@ -435,8 +476,10 @@ function resizeWithKeys(event: KeyboardEvent) {
     background: var(--grey-3);
   }
   .actions button.run:disabled {
-    color: var(--grey-5);
     opacity: 1;
+  }
+  .actions button.run.muted {
+    color: var(--grey-5);
   }
   button:disabled {
     opacity: 0.5;

@@ -183,6 +183,9 @@ const handleSchemaChange = (newSchema?: Record<string, QuerySchema | string>) =>
 }
 
 $: parseQuery(query)
+$: queryVerbs = Object.keys(integration.query).sort(
+  (a, b) => Number(b === "read") - Number(a === "read")
+)
 $: tabs = [
   ...(schemaType === "sql" ? [] : ["Config"]),
   "Query",
@@ -214,7 +217,11 @@ $: debouncedCheckIsModified(newQuery)
         bind:value={newQuery.queryVerb}
         on:change={handleQueryVerbChange}
         autoWidth
-        options={Object.keys(integration.query)}
+        quiet
+        bordered={false}
+        size="S"
+        placeholder={false}
+        options={queryVerbs}
         getOptionLabel={verb =>
           integration.query[verb]?.displayName || capitalise(verb)}
       />

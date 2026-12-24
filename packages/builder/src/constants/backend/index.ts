@@ -214,12 +214,12 @@ export const RawRestBodyTypes = {
 }
 
 export const RestBodyTypes = [
-  { name: "none", value: "none" },
-  { name: "form-data", value: "form" },
-  { name: "x-www-form-encoded", value: "encoded" },
-  { name: "raw (JSON)", value: "json" },
-  { name: "raw (XML)", value: "xml" },
-  { name: "raw (Text)", value: "text" },
+  { label: "None", value: RawRestBodyTypes.NONE },
+  { label: "JSON", value: RawRestBodyTypes.JSON },
+  { label: "XML", value: RawRestBodyTypes.XML },
+  { label: "Plain text", value: RawRestBodyTypes.TEXT },
+  { label: "Form data", value: RawRestBodyTypes.FORM },
+  { label: "URL encoded", value: RawRestBodyTypes.ENCODED },
 ]
 
 export const PaginationTypes = [

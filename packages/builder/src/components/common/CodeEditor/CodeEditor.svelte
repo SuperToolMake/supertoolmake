@@ -39,7 +39,8 @@ export const DropdownPosition = {
     foldGutter,
     syntaxHighlighting,
   } from "@codemirror/language"
-  import { oneDark, oneDarkHighlightStyle } from "@codemirror/theme-one-dark"
+  import { oneDark, oneDarkHighlightStyle, oneDarkTheme } from "@codemirror/theme-one-dark"
+  import { classHighlighter } from "@lezer/highlight"
   import {
     defaultKeymap,
     historyKeymap,
@@ -86,6 +87,7 @@ export const DropdownPosition = {
   export let bindingIcons: Record<string, string | undefined> = {}
   export let aiEnabled = true
   export let lineWrapping = true
+  export let highlightJsonBindings = false
   export let renderBindingsAsTags = false
   export let renderMarkdownDecorations = false
   export let getCaretPosition: CaretPositionFn = () => ({
@@ -208,6 +210,11 @@ const buildKeymap = () => {
     ]
   }
 
+  const editorTheme = () => {
+    if (!isDark) return []
+    return highlightJsonBindings ? oneDarkTheme : oneDark
+  }
+
 const buildBaseExtensions = () => {
     return [
       drawSelection(),
@@ -217,7 +224,7 @@ const buildBaseExtensions = () => {
       syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }),
       highlightSpecialChars(),
       ...(lineWrapping ? [EditorView.lineWrapping] : []),
-      themeConfig.of([...(isDark ? [oneDark] : [])]),
+      themeConfig.of(editorTheme()),
     ]
   }
 
@@ -318,6 +325,7 @@ const getCompletionIcon = (completion: Completion) => {
       complete.push(javascript())
     } else if (mode.name === "json") {
       complete.push(json())
+      if (highlightJsonBindings) complete.push(hbsMatchDecoPlugin, syntaxHighlighting(classHighlighter))
     }
     // HTML only plugins
     else if (mode.name === "html") {
@@ -430,7 +438,7 @@ $: {
 
       // Issue theme compartment update
       editor.dispatch({
-        effects: themeConfig.reconfigure([...(isDark ? [oneDark] : [])]),
+        effects: themeConfig.reconfigure(editorTheme()),
       })
     }
   }

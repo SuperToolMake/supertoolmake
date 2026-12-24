@@ -59,12 +59,11 @@ onMount(() => {
 </script>
 
 <DetailPopover bind:this={popover} {title} align={PopoverAlignment.Right}>
-  <div slot="anchor">
-    <ActionButton icon="lock" quiet selected>
-      {#if !authConfig}
-        Authentication
-      {:else}
-        Auth: {authConfig.label}
+  <div slot="anchor" {title}>
+    <ActionButton icon="lock" quiet selected={!!authConfig}>
+      Auth
+      {#if authConfig}
+        <span class="configured" aria-label={title} role="img"></span>
       {/if}
     </ActionButton>
   </div>
@@ -113,3 +112,14 @@ onMount(() => {
     >
   </div>
 </DetailPopover>
+
+<style>
+  .configured {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--spectrum-global-color-green-600);
+    margin-left: 4px;
+  }
+</style>
