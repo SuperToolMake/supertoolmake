@@ -1,154 +1,106 @@
-import CodeMirror from "codemirror"
-import "codemirror/addon/hint/sql-hint"
+import {
+  type Completion,
+  type CompletionContext,
+  type CompletionSource,
+  ifNotIn,
+} from "@codemirror/autocomplete"
+import { MSSQL, PostgreSQL, type SQLDialect, schemaCompletionSource } from "@codemirror/lang-sql"
+import { syntaxTree } from "@codemirror/language"
 import { FieldType, type QueryParameter, type Table } from "@supertoolmake/types"
 
-const icons = {
-  Table: "table",
-  Column: "columns",
-  Binding: "brackets-curly",
+interface SqlOptions {
+  dialect: SQLDialect
+  entities?: Record<string, Pick<Table, "name" | "schema">>
+  getParameters?: () => QueryParameter[]
 }
 
-interface SqlTable {
-  text: string
-  columns: CodeMirror.Hint[]
-}
-
-// The SQL addon also accepts rich column hints and preserves them through alias resolution.
-interface SqlHintFunction extends CodeMirror.HintFunction {
-  (
-    editor: CodeMirror.Editor,
-    options: { tables: SqlTable[]; defaultTable?: string; disableKeywords: boolean }
-  ): CodeMirror.Hints
-}
-
-const completeSql = CodeMirror.hint.sql as SqlHintFunction
-
-const renderHint =
-  ({ kind, label, detail = kind }: { kind: keyof typeof icons; label: string; detail?: string }) =>
-  (element: HTMLLIElement) => {
-    element.parentElement?.classList.add("sql-hints")
-    const icon = document.createElement("i")
-    icon.className = `ph ph-regular ph-${icons[kind]}`
-    icon.setAttribute("aria-hidden", "true")
-    const name = document.createElement("span")
-    name.textContent = label
-    const info = document.createElement("small")
-    info.textContent = detail
-    element.append(icon, name, info)
-  }
-
-export const buildSqlTables = (
-  entities: Record<string, Pick<Table, "name" | "schema">> = {}
-): SqlTable[] =>
-  Object.values(entities).map(({ name, schema }) => ({
-    text: name,
-    columns: Object.values(schema)
-      .filter((field) => field.type !== FieldType.LINK && !field.nestedJSON)
-      .map((field) => ({
-        text: field.name,
-        displayText: field.name,
-        render: renderHint({
-          kind: "Column",
-          label: field.name,
-          detail: field.externalType || field.type,
-        }),
-      })),
-  }))
-
-interface SqlContext {
-  editor: CodeMirror.Editor
-  tables: SqlTable[]
-  parameters?: QueryParameter[]
-  manual?: boolean
-}
-
-const quoteIdentifier = ({
-  name,
-  mode,
-}: {
-  name: string
-  mode: CodeMirror.EditorConfiguration["mode"]
-}) => {
-  if (/^[a-z_][\w$]*$/i.test(name) && !(mode === "text/x-pgsql" && /[A-Z]/.test(name))) {
+// CodeMirror skips identifier quoting for completions with type details.
+const identifier = ({ name, dialect }: { name: string; dialect: SQLDialect }) => {
+  if (/^[a-z_][\w$]*$/i.test(name) && !(dialect === PostgreSQL && /[A-Z]/.test(name))) {
     return name
   }
-  if (mode === "text/x-mysql") return `\`${name.replaceAll("`", "``")}\``
-  if (mode === "text/x-mssql") return `[${name.replaceAll("]", "]]")}]`
-  return `"${name.replaceAll('"', '""')}"`
+  const open = dialect === MSSQL ? "[" : dialect.spec.identifierQuotes?.[0] || '"'
+  const close = open === "[" ? "]" : open
+  return open + name.replaceAll(close, close + close) + close
+}
+
+const buildSchema = ({ entities = {}, dialect }: SqlOptions) =>
+  Object.fromEntries(
+    Object.values(entities).map(({ name, schema }) => [
+      name,
+      {
+        self: { label: name, type: "class", detail: "Table", apply: identifier({ name, dialect }) },
+        children: Object.values(schema)
+          .filter((field) => field.type !== FieldType.LINK && !field.nestedJSON)
+          .map(
+            (field): Completion => ({
+              label: field.name,
+              type: "property",
+              detail: field.externalType || field.type,
+              apply: identifier({ name: field.name, dialect }),
+            })
+          ),
+      },
+    ])
+  )
+
+const defaultTable = ({ state, pos }: CompletionContext) => {
+  const token = syntaxTree(state).resolveInner(pos, -1)
+  const statement = token.parent
+  if (statement?.name !== "Statement") return
+  const text = (node: { from: number; to: number }) => state.sliceDoc(node.from, node.to)
+  if (token.prevSibling && /^(from|join|into|update)$/i.test(text(token.prevSibling))) return
+  const table = statement
+    .getChildren("Keyword")
+    .find((node) => /^(from|update|into)$/i.test(text(node)))?.nextSibling
+  if (table?.name === "Identifier") return text(table)
 }
 
 export const sqlHints = ({
-  editor,
-  tables,
-  parameters = [],
-  manual = false,
-}: SqlContext): CodeMirror.Hints | null => {
-  const cursor = editor.getCursor()
-  const token = editor.getTokenAt(cursor, true)
-  if (token.type === "string" || token.type === "comment" || token.type === "number") return null
+  dialect,
+  entities,
+  getParameters = () => [],
+}: SqlOptions): CompletionSource => {
+  const schema = buildSchema({ dialect, entities })
+  let table: string | undefined
+  let complete = schemaCompletionSource({ schema, dialect })
 
-  const line = editor.getLine(cursor.line)
-  const before = line.slice(0, cursor.ch)
-  const binding = before.match(/\{\{\s*([^{}]*)$/)
-  if (binding) {
-    const suffix = line.slice(cursor.ch).match(/^[\w.-]*\s*\}\}/)?.[0] || ""
-    return {
-      from: CodeMirror.Pos(cursor.line, binding.index!),
-      to: CodeMirror.Pos(cursor.line, cursor.ch + suffix.length),
-      list: parameters
-        .filter(
-          ({ name }) => name.trim() && name.toLowerCase().startsWith(binding[1].toLowerCase())
-        )
-        .map(({ name }) => ({
-          text: `{{ ${name} }}`,
-          render: renderHint({ kind: "Binding", label: name }),
-        })),
+  return ifNotIn(["String", "LineComment", "BlockComment", "Number"], async (context) => {
+    const { state, pos, explicit } = context
+    const binding = context.matchBefore(/\{\{\s*[^{}]*$/)
+    const after = state.sliceDoc(pos, state.doc.lineAt(pos).to)
+    if (binding) {
+      const prefix = binding.text.slice(2).trimStart().toLowerCase()
+      const suffix = after.match(/^[\w.-]*\s*\}\}/)?.[0] || ""
+      return {
+        from: binding.from,
+        to: pos + suffix.length,
+        filter: false,
+        options: getParameters()
+          .filter(({ name }) => name.trim() && name.toLowerCase().startsWith(prefix))
+          .map(({ name }) => ({
+            label: name,
+            type: "variable",
+            detail: "Binding",
+            apply: `{{ ${name} }}`,
+          })),
+      }
     }
-  }
 
-  const sql = editor.getValue()
-  const offset = editor.indexFromPos(cursor)
-  const start = sql.lastIndexOf(";", offset - 1) + 1
-  const tableOnly = /\b(?:from|join|into|update)\s+[\w$]*$/i.test(sql.slice(start, offset))
-  const statement = sql.slice(start).split(";", 1)[0]
-  const defaultTable = tableOnly
-    ? undefined
-    : statement.match(/\b(?:from|update|into)\s+([\w$]+)/i)?.[1]
-  const hints = completeSql(editor, {
-    tables,
-    defaultTable,
-    disableKeywords: true,
+    if (!explicit && !context.matchBefore(/(?:[\w$]{2}|[\w$]\.[\w$]?)$/)) return null
+    const name = defaultTable(context)
+    const current = name && Object.hasOwn(schema, name) ? name : undefined
+    if (current !== table) {
+      table = current
+      complete = schemaCompletionSource({ schema, dialect, defaultTable: table })
+    }
+    const result = await complete(context)
+    if (!result) return null
+
+    const prefix = state.sliceDoc(result.from, pos).toLowerCase()
+    const options = result.options.filter((option) => option.label.toLowerCase().startsWith(prefix))
+    if (!explicit && options.some((option) => option.label.toLowerCase() === prefix)) return null
+    const to = result.to ?? pos + (after.match(/^[\w$]+/)?.[0].length || 0)
+    return { from: result.from, to, options: options.slice(0, 100), filter: false }
   })
-
-  const prefix = before.slice(hints.from.ch).toLowerCase()
-  const mode = editor.getOption("mode")
-  const list: CodeMirror.Hint[] = []
-  for (const item of hints.list) {
-    const hint = typeof item === "string" ? { text: item } : item
-    // Leave Enter and Tab alone once the user has typed a complete name.
-    if (!manual && hint.text.toLowerCase() === prefix) return null
-    const label = hint.displayText || hint.text
-    const qualifier = hint.text.slice(0, hint.text.length - label.length)
-    const text = qualifier + quoteIdentifier({ name: label, mode })
-    const render = hint.render || renderHint({ kind: "Table", label })
-    list.push({ text, render })
-    if (list.length === 100) break
-  }
-  const suffix = line.slice(cursor.ch).match(/^[\w$]+/)?.[0] || ""
-  return { from: hints.from, to: CodeMirror.Pos(cursor.line, cursor.ch + suffix.length), list }
-}
-
-export const showSqlHints = (context: SqlContext) => {
-  context.editor.showHint({
-    hint: () => sqlHints(context),
-    completeSingle: false,
-    paddingForScrollbar: false,
-    closeCharacters: /[^\w$.]/,
-  })
-}
-
-export const shouldSuggest = (editor: CodeMirror.Editor) => {
-  const { line, ch } = editor.getCursor()
-  const before = editor.getLine(line).slice(0, ch)
-  return /(?:[\w$]{2}|[\w$]\.|\{\{\s*)$/.test(before)
 }

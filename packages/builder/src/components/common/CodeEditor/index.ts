@@ -31,6 +31,9 @@ export const EditorModes: EditorModesMap = {
   JSON: {
     name: "json",
   },
+  SQL: {
+    name: "sql",
+  },
 }
 
 const buildHelperInfoNode = (helper: Helper) => {

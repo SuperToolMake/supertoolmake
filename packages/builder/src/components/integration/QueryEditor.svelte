@@ -1,284 +1,153 @@
-<script>
+<script lang="ts">
+import type { Completion, CompletionSource } from "@codemirror/autocomplete"
+import { StandardSQL, type SQLDialect } from "@codemirror/lang-sql"
 import { Label } from "@supertoolmake/bbui"
-import { Theme } from "@supertoolmake/types"
-import { onMount } from "svelte"
-import { themeStore } from "@/stores/portal"
-import CodeMirror from "./codemirror"
-import { buildSqlTables, shouldSuggest, showSqlHints } from "./sqlHints"
-
-const THEMES = {
-  DARK: "tomorrow-night-eighties",
-  LIGHT: "default",
-}
-
-export let label = undefined
-export let value = ""
-export let onChange
-export let readOnly = false
-export let lineNumbers = true
-export let tab = true
-export let mode
-export let entities = undefined
-export let parameters = []
-export let editorHeight = 500
-export let editorWidth = 640
-export let fill = false
-
-let width
-let height
-$: sqlMode = mode === "sql" || mode?.startsWith("text/x-")
-
-$: editorTheme = $themeStore.theme === Theme.LIGHT ? THEMES.LIGHT : THEMES.DARK
-$: tables = buildSqlTables(entities)
-
-const suggest = (editor) => showSqlHints({ editor, tables, parameters, manual: true })
-
-// We have to expose set and update methods, rather
-// than making this state-driven through props,
-// because it's difficult to update an editor
-// without resetting scroll otherwise
-export async function set(new_value, new_mode) {
-  if (new_mode !== mode) {
-    mode = new_mode
-    await createEditor(mode)
-  }
-
-  value = new_value
-  updating_externally = true
-  if (editor) {
-    editor.setValue(value)
-  }
-  updating_externally = false
-}
-
-export function update(new_value) {
-  value = new_value
-
-  if (editor) {
-    const { left, top } = editor.getScrollInfo()
-    editor.setValue(value)
-    editor.scrollTo(left, top)
-  }
-}
-
-export function resize() {
-  editor.refresh()
-}
-
-export function focus() {
-  editor.focus()
-}
-
-export function insertAtCursor(text) {
-  if (editor) {
-    editor.replaceSelection(text)
-    editor.focus()
-  }
-}
+import type { QueryParameter, Table } from "@supertoolmake/types"
+import { EditorModes } from "@/components/common/CodeEditor"
+import CodeEditor from "@/components/common/CodeEditor/CodeEditor.svelte"
+import { sqlHints } from "./sqlHints"
 
 const modes = {
-  js: {
-    name: "javascript",
-    json: false,
-  },
-  json: {
-    name: "javascript",
-    json: true,
-  },
-  sql: {
-    name: "sql",
-  },
-  svelte: {
-    name: "handlebars",
-    base: "text/html",
-  },
+  sql: EditorModes.SQL,
+  js: EditorModes.JS,
+  json: EditorModes.JSON,
+  handlebars: EditorModes.Handlebars,
 }
 
-const bindingOverlay = {
-  token(stream) {
-    if (stream.match(/^\{\{[^{}]*\}\}/)) {
-      return "binding"
-    }
+export let label: string | null = null
+export let value = ""
+export let onChange: (value: string) => void
+export let readOnly = false
+export let mode: keyof typeof modes
+export let dialect: SQLDialect = StandardSQL
+export let entities: Record<string, Pick<Table, "name" | "schema">> | undefined = undefined
+export let parameters: QueryParameter[] = []
+export let editorHeight: number | string = 500
+export let editorWidth: number | string = 640
+export let fill = false
 
-    // Always advance past an incomplete binding before looking for the next one.
-    stream.next()
-    stream.eatWhile(/[^{]/)
-    return null
-  },
+let editor: CodeEditor
+export const focus = () => editor.focus()
+export const insertAtCursor = (text: string) => editor.insertAtCursor(text)
+
+const getParameters = () => parameters
+$: sql = mode === "sql"
+$: hints = sql ? sqlHints({ dialect, entities, getParameters }) : null
+const complete: CompletionSource = (context) => hints?.(context) ?? null
+
+const sqlIcons: Record<string, string> = {
+  class: "table",
+  constant: "table",
+  property: "columns",
+  variable: "brackets-curly",
 }
 
-const refs = {}
-let editor
-let updating_externally = false
-let destroyed = false
-
-async function createEditor(mode) {
-  if (destroyed || !CodeMirror) return
-
-  if (editor) {
-    editor.closeHint()
-    editor.toTextArea()
-  }
-
-  const opts = {
-    placeholder: fill && sqlMode ? "Write SQL to query your data…" : "",
-    lineNumbers,
-    lineWrapping: true,
-    indentWithTabs: true,
-    indentUnit: 2,
-    tabSize: 2,
-    value: value || "",
-    mode: modes[mode] || mode,
-
-    readOnly,
-    autoCloseBrackets: true,
-    autoCloseTags: true,
-    theme: editorTheme,
-  }
-
-  if (!tab)
-    opts.extraKeys = {
-      Tab: tab,
-      "Shift-Tab": tab,
-    }
-
-  if (destroyed) return
-
-  if (sqlMode && !readOnly) {
-    opts.extraKeys = { ...opts.extraKeys, "Ctrl-Space": suggest }
-  }
-
-  editor = CodeMirror.fromTextArea(refs.editor, opts)
-  if (sqlMode) editor.addOverlay(bindingOverlay)
-
-  editor.on("change", (instance, change) => {
-    if (!updating_externally) {
-      onChange(instance.getValue())
-      if (
-        sqlMode &&
-        !readOnly &&
-        change.origin === "+input" &&
-        !instance.state.completionActive &&
-        shouldSuggest(instance)
-      ) {
-        showSqlHints({ editor: instance, tables, parameters })
-      }
-    }
-  })
-
-  editor.refresh()
+const renderSqlIcon = (completion: Completion) => {
+  const name = completion.type && sqlIcons[completion.type]
+  if (!name) return null
+  const icon = document.createElement("i")
+  icon.className = `ph ph-regular ph-${name}`
+  icon.setAttribute("aria-hidden", "true")
+  return icon
 }
-
-$: if (editor && editor.getOption("theme") !== editorTheme) {
-  editor.setOption("theme", editorTheme)
-}
-
-$: if (editor && width && height) {
-  editor.refresh()
-}
-
-onMount(() => {
-  createEditor(mode).then(() => {
-    if (editor) {
-      editor.refresh()
-    }
-  })
-
-  return () => {
-    destroyed = true
-    if (editor) {
-      editor.closeHint()
-      editor.toTextArea()
-    }
-  }
-})
 </script>
 
 {#if label}
   <Label small>{label}</Label>
 {/if}
 <div
-  class:sqlMode
+  class="query-editor"
   class:fill
-  bind:clientWidth={width}
-  bind:clientHeight={height}
-  style={`--code-mirror-height: ${editorHeight}px; --code-mirror-width: ${editorWidth}px; --code-mirror-resize: ${fill ? "none" : "vertical"};`}
+  style:--editor-height={editorHeight + "px"}
+  style:--editor-width={editorWidth + "px"}
 >
-  <textarea tabindex="0" bind:this={refs.editor} readonly {value}></textarea>
+  {#key dialect}
+    <CodeEditor
+      bind:this={editor}
+      mode={modes[mode]}
+      sqlDialect={dialect}
+      value={value ?? ""}
+      placeholder={fill && sql ? "Write SQL to query your data…" : null}
+      readonly={readOnly}
+      readonlyLineNumbers
+      autocompleteEnabled={sql && !readOnly}
+      completions={[complete]}
+      renderCompletionIcon={sql ? renderSqlIcon : undefined}
+      jsBindingWrapping={false}
+      on:change={event => onChange(event.detail)}
+    />
+  {/key}
 </div>
 
 <style>
-  textarea {
-    visibility: hidden;
-  }
-
-  div {
-    margin-top: var(--spacing-s);
-  }
-
-  div :global(.CodeMirror) {
-    height: var(--code-mirror-height);
+  .query-editor {
+    height: var(--editor-height);
+    width: var(--editor-width);
+    max-width: 100%;
     min-height: 200px;
+    margin-top: var(--spacing-s);
+    resize: vertical;
+    overflow: hidden;
     border-radius: var(--border-radius-s);
-    font-family: var(--font-mono);
-    line-height: 1.3;
-    resize: var(--code-mirror-resize);
   }
-
-  div.fill {
+  .query-editor.fill {
     height: 100%;
-    margin: 0;
-  }
-  div.fill :global(.CodeMirror) {
-    height: 100%;
+    width: 100%;
     min-height: 0;
+    margin: 0;
+    resize: none;
     box-sizing: border-box;
     border: 1px solid var(--grey-2);
     border-radius: 8px;
+  }
+  .query-editor :global(.cm-scroller) {
+    font-family: var(--font-mono);
     line-height: 1.55;
   }
-  div.fill :global(.CodeMirror-lines) {
-    padding: 12px 0;
+  :global(.spectrum--darkest) .query-editor.fill :global(.sql .cm-editor),
+  :global(.spectrum--darkest) .query-editor.fill :global(.sql .cm-gutters) {
+    background: #191c21 !important;
   }
-  div.fill :global(.CodeMirror-placeholder) {
-    color: var(--grey-6);
+  :global(.spectrum--darkest) .query-editor :global(.sql .cm-line) {
+    color: #ccc;
   }
-  div.fill :global(.cm-s-tomorrow-night-eighties.CodeMirror),
-  div.fill :global(.cm-s-tomorrow-night-eighties .CodeMirror-gutters) {
-    background: #191c21;
-  }
-  div.fill :global(.cm-s-tomorrow-night-eighties .CodeMirror-linenumber) {
+  :global(.spectrum--darkest) .query-editor :global(.sql .cm-lineNumbers) {
     color: #949cab;
-    padding: 0 12px;
   }
-  div.fill.sqlMode :global(span.cm-keyword) {
-    color: var(--query-keyword, var(--accent)) !important;
+  :global(.spectrum--darkest) .query-editor :global(.sql .tok-comment) {
+    color: #d27b53;
+  }
+  :global(.spectrum--darkest) .query-editor :global(.sql .tok-string) {
+    color: #ffcc66;
+  }
+  :global(.spectrum--darkest) .query-editor :global(.sql .tok-string2) {
+    color: #6699cc;
+  }
+  :global(.spectrum--darkest) .query-editor :global(.sql :is(.tok-number, .tok-bool, .tok-atom)) {
+    color: #a16a94;
+  }
+  .query-editor :global(.sql .tok-keyword) {
+    color: var(--query-keyword, var(--accent, #2bab72)) !important;
     font-weight: 500;
   }
-
-  div.sqlMode :global(span.cm-keyword) {
-    color: #2bab72 !important;
-    font-weight: 700;
-  }
-
-  :global(.spectrum--light) div.sqlMode :global(span.cm-binding),
-  div.sqlMode :global(span.cm-binding) {
+  .query-editor :global(.binding-wrap),
+  .query-editor :global(.binding-wrap *) {
     color: var(--query-binding, #6e99c4) !important;
-    font-weight: 400 !important;
   }
-
-  :global(.CodeMirror-hints.sql-hints) {
-    min-width: 225px;
-    max-width: min(420px, 95vw);
-    max-height: 248px;
+  .query-editor :global(.sql .cm-tooltip-autocomplete) {
     padding: 4px;
     border: 1px solid var(--grey-3);
     border-radius: 8px;
     background: var(--background);
     box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  }
+  .query-editor :global(.sql .cm-tooltip-autocomplete > ul) {
+    min-width: min(225px, 90vw);
+    max-width: min(420px, 90vw);
+    max-height: 248px;
     font: 13px var(--font-mono);
   }
-  :global(.sql-hints .CodeMirror-hint) {
+  .query-editor :global(.sql .cm-tooltip-autocomplete > ul > li.sql-option) {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -287,22 +156,24 @@ onMount(() => {
     color: var(--ink);
     border-radius: 4px;
   }
-  :global(.sql-hints .CodeMirror-hint:hover) {
+  .query-editor :global(.sql .sql-option:hover) {
     background: var(--background-alt);
   }
-  :global(.sql-hints li.CodeMirror-hint-active) {
+  .query-editor :global(.sql .cm-tooltip-autocomplete li.sql-option[aria-selected]) {
     background: var(--grey-3);
   }
-  :global(.sql-hints i) {
+  .query-editor :global(.sql-option i) {
     font-size: 16px;
     color: var(--grey-7);
   }
-  :global(.sql-hints span),
-  :global(.sql-hints small) {
+  .query-editor :global(.sql-option .cm-completionLabel),
+  .query-editor :global(.sql-option .cm-completionDetail) {
     overflow: hidden;
     text-overflow: ellipsis;
+    font: inherit;
+    text-transform: none;
   }
-  :global(.sql-hints small) {
+  .query-editor :global(.sql-option .cm-completionDetail) {
     margin-left: auto;
     padding-left: 12px;
     font: 12px var(--font-sans);

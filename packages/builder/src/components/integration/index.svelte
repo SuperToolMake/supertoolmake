@@ -1,4 +1,5 @@
 <script>
+import { MSSQL, MySQL, PostgreSQL, StandardSQL } from "@codemirror/lang-sql"
 import { Input, Label } from "@supertoolmake/bbui"
 import { IntegrationTypes } from "@/constants/backend"
 import Editor from "./QueryEditor.svelte"
@@ -10,12 +11,10 @@ const QueryTypes = {
   FIELDS: "fields",
 }
 
-const DEFAULT_SQL_MODE = "sql"
-
-const SQLModes = {
-  [IntegrationTypes.MYSQL]: "text/x-mysql",
-  [IntegrationTypes.POSTGRES]: "text/x-pgsql",
-  [IntegrationTypes.SQL_SERVER]: "text/x-mssql",
+const dialects = {
+  [IntegrationTypes.MYSQL]: MySQL,
+  [IntegrationTypes.POSTGRES]: PostgreSQL,
+  [IntegrationTypes.SQL_SERVER]: MSSQL,
 }
 
 export let query
@@ -30,8 +29,6 @@ export let editor = undefined
 function updateQuery(value) {
   query.fields[schema.type] = value
 }
-
-$: sqlEditorMode = SQLModes[datasource?.source] || DEFAULT_SQL_MODE
 
 $: urlDisplay =
   schema.urlDisplay &&
@@ -50,7 +47,8 @@ $: shouldDisplayJsonBox = schema.type === QueryTypes.JSON
         editorHeight={height}
         {fill}
         label={noLabel ? null : "Query"}
-        mode={sqlEditorMode}
+        mode="sql"
+        dialect={dialects[datasource?.source] || StandardSQL}
         entities={datasource?.entities}
         onChange={updateQuery}
         readOnly={!editable}

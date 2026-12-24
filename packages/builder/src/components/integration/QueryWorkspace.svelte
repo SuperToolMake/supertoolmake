@@ -105,10 +105,7 @@ async function run() {
   if (running || saving || !canRun) return
   // Binding controls commit their values on blur, including on keyboard runs.
   const focused = document.activeElement
-  if (
-    focused instanceof HTMLInputElement ||
-    (focused instanceof HTMLTextAreaElement && !focused.closest(".CodeMirror"))
-  ) {
+  if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) {
     focused.blur()
   }
   running = true
@@ -164,7 +161,8 @@ function resizeWithKeys(event: KeyboardEvent) {
 }
 </script>
 
-<svelte:window on:keydown={handleKeyDown} />
+<!-- Handle the run shortcut before CodeMirror uses it to insert a blank line. -->
+<svelte:window on:keydown|capture={handleKeyDown} />
 <div class="query-workspace" class:expanded bind:this={workspace}>
   <div class="workspace-inner">
     <div class="heading">

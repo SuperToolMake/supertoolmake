@@ -57,20 +57,16 @@ html.spectrum--light .query-workspace {
   background-color: #eef2f6;
 }
 
-html.spectrum--light .query-workspace :is(.cm-string, .tok-string) {
+html.spectrum--light .query-workspace .tok-string {
   color: #14675b;
 }
 
-html.spectrum--light .query-workspace
-  :is(.cm-number, .cm-atom, .tok-number, .tok-bool, .tok-keyword) {
+html.spectrum--light .query-workspace :is(.tok-number, .tok-bool, .tok-keyword) {
   color: #79428d;
 }
 
-html.spectrum--light .query-workspace :is(.CodeMirror-linenumber, .cm-gutters) {
+html.spectrum--light .query-workspace .cm-gutters {
   color: var(--grey-6) !important;
-}
-
-html.spectrum--light .query-workspace .CodeMirror-gutters {
   background: var(--spectrum-global-color-gray-75);
   border-color: var(--grey-2);
 }

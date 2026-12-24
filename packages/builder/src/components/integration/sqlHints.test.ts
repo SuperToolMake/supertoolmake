@@ -1,133 +1,147 @@
-import { FieldType } from "@supertoolmake/types"
-import CodeMirror from "codemirror"
-import { beforeAll, describe, expect, it, vi } from "vitest"
-import { buildSqlTables, shouldSuggest, sqlHints } from "./sqlHints"
+import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete"
+import { MSSQL, MySQL, PostgreSQL, type SQLDialect } from "@codemirror/lang-sql"
+import { EditorState } from "@codemirror/state"
+import { FieldType, RelationshipType, type Table } from "@supertoolmake/types"
+import { describe, expect, it } from "vitest"
+import { sqlHints } from "./sqlHints"
 
-const tables = buildSqlTables({
+const entities: Record<string, Pick<Table, "name" | "schema">> = {
   gull: {
     name: "gull",
     schema: {
       species: { name: "species", type: FieldType.STRING },
       store: { name: "store", type: FieldType.JSON, externalType: "jsonb" },
       nested: { name: "nested", type: FieldType.STRING, nestedJSON: true },
+      link: {
+        name: "link",
+        type: FieldType.LINK,
+        fieldName: "birds",
+        tableId: "region",
+        relationshipType: RelationshipType.MANY_TO_ONE,
+      },
     },
   },
   region: {
     name: "region",
     schema: { name: { name: "name", type: FieldType.STRING } },
   },
-})
-
-let editor: CodeMirror.Editor
-
-const at = (sql: string) => {
-  editor.setValue(sql.replace("|", ""))
-  editor.setCursor(editor.posFromIndex(sql.indexOf("|")))
-  return editor
 }
 
-const suggestions = (sql: string) =>
-  sqlHints({ editor: at(sql), tables })?.list.map((hint) =>
-    typeof hint === "string" ? hint : hint.text
-  )
+const at = ({
+  sql,
+  dialect = PostgreSQL,
+  explicit = false,
+}: {
+  sql: string
+  dialect?: SQLDialect
+  explicit?: boolean
+}) => {
+  const state = EditorState.create({ doc: sql.replace("|", ""), extensions: [dialect.extension] })
+  return new CompletionContext(state, sql.indexOf("|"), explicit)
+}
+
+const complete = sqlHints({
+  dialect: PostgreSQL,
+  entities,
+  getParameters: () => [{ name: "species", default: "" }],
+})
+const suggestions = async (sql: string) =>
+  (await complete(at({ sql })))?.options.map((option) => option.label)
+
+const applyFirst = ({
+  context,
+  result,
+}: {
+  context: CompletionContext
+  result: CompletionResult
+}) => {
+  const first = result.options[0]
+  return context.state
+    .update({
+      changes: {
+        from: result.from,
+        to: result.to ?? context.pos,
+        insert: typeof first.apply === "string" ? first.apply : first.label,
+      },
+    })
+    .state.doc.toString()
+}
 
 describe("SQL suggestions", () => {
-  beforeAll(() => {
-    // jsdom does not implement the range measurements CodeMirror uses.
-    const ranges = vi.spyOn(document, "createRange").mockImplementation(() =>
-      Object.assign(new Range(), {
-        getBoundingClientRect: () => new DOMRect(),
-        getClientRects: () => [],
-      })
-    )
-    editor = CodeMirror(document.createElement("div"), { mode: "text/x-pgsql" })
-    return () => ranges.mockRestore()
+  it("shows the active datasource's tables after FROM and JOIN", async () => {
+    expect(await suggestions("SELECT * FROM gu|")).toEqual(["gull"])
+    expect(await suggestions("SELECT * FROM gull JOIN re|")).toEqual(["region"])
+    const empty = sqlHints({ dialect: PostgreSQL })
+    expect((await empty(at({ sql: "SELECT * FROM gu|" })))?.options).toEqual([])
   })
 
-  it("shows only the active datasource's tables after FROM and JOIN", () => {
-    expect(suggestions("SELECT * FROM gu|")).toEqual(["gull"])
-    expect(suggestions("SELECT * FROM gull JOIN re|")).toEqual(["region"])
-    expect(sqlHints({ editor: at("SELECT * FROM gu|"), tables: [] })?.list).toEqual([])
-  })
-
-  it("resolves aliases and excludes nested JSON fields", () => {
-    expect(suggestions("SELECT g.| FROM gull AS g JOIN region r ON g.id = r.id")).toEqual([
-      "g.species",
-      "g.store",
+  it("resolves aliases and excludes link and nested fields", async () => {
+    expect(await suggestions("SELECT g.| FROM gull AS g JOIN region r ON g.id = r.id")).toEqual([
+      "species",
+      "store",
     ])
-    expect(suggestions("SELECT r.n| FROM region r")).toEqual(["r.name"])
+    expect(await suggestions("SELECT r.n| FROM region r")).toEqual(["name"])
   })
 
-  it("renders the database type for a column reached through an alias", () => {
-    const hints = sqlHints({ editor: at("SELECT g.st| FROM gull g"), tables })!
-    const item = hints.list[0]
-    const element = document.createElement("li")
-    if (typeof item !== "string") item.render?.(element, hints, item)
-    expect(element.querySelector("small")?.textContent).toBe("jsonb")
+  it("preserves the alias and database type when completing a column", async () => {
+    const context = at({ sql: "SELECT g.st| FROM gull g" })
+    const result = (await complete(context))!
+    expect(result.options[0].detail).toBe("jsonb")
+    expect(applyFirst({ context, result })).toBe("SELECT g.store FROM gull g")
   })
 
-  it("suggests unqualified columns from the current statement", () => {
-    expect(suggestions("SELECT * FROM region; SELECT sp| FROM gull")).toContain("species")
+  it("suggests unqualified columns from the current statement", async () => {
+    expect(await suggestions("SELECT * FROM region; SELECT sp| FROM gull")).toEqual(["species"])
+    expect(await suggestions("SELECT sp|, '; FROM region' FROM gull")).toEqual(["species"])
   })
 
-  it("excludes keywords from automatic and manual suggestions", () => {
-    expect(suggestions("SEL|")).toEqual([])
-    expect(sqlHints({ editor: at("SEL|"), tables: [], manual: true })?.list).toEqual([])
+  it("excludes keywords even when invoked manually", async () => {
+    expect(await suggestions("SEL|")).toEqual([])
+    expect((await complete(at({ sql: "SEL|", explicit: true })))?.options).toEqual([])
   })
 
-  it("keeps SQL keyword highlighting", () => {
-    const cm = at("SELECT| * FROM gull")
-    expect(cm.getTokenAt(cm.getCursor()).type).toBe("keyword")
-  })
-
-  it("replaces the auto-closed binding without duplicating braces", () => {
-    const hints = sqlHints({
-      editor: at("SELECT {{ sp| }}"),
-      tables,
-      parameters: [{ name: "species", default: "" }],
-    })!
-    const first = hints.list[0]
-    editor.replaceRange(typeof first === "string" ? first : first.text, hints.from, hints.to)
-    expect(editor.getValue()).toBe("SELECT {{ species }}")
+  it("replaces the auto-closed binding without duplicating braces", async () => {
+    const context = at({ sql: "SELECT {{ sp| }}" })
+    const result = (await complete(context))!
+    expect(applyFirst({ context, result })).toBe("SELECT {{ species }}")
   })
 
   it.each([
     "SELECT 'gu|'",
     "SELECT 1 -- gu|",
     "/* comment\ngu| */",
-  ])("skips strings and comments in %s", (sql) => {
-    expect(suggestions(sql)).toBeUndefined()
+    "SELECT 12|",
+  ])("skips literals and comments in %s", async (sql) => {
+    expect(await suggestions(sql)).toBeUndefined()
   })
 
-  it("leaves Enter available after a complete table name", () => {
-    expect(suggestions("SELECT * FROM gull|")).toBeUndefined()
+  it("leaves Enter available after a complete table name", async () => {
+    expect(await suggestions("SELECT * FROM gull|")).toBeUndefined()
   })
 
-  it("replaces an existing name when completing in the middle of a word", () => {
-    const hints = sqlHints({ editor: at("SELECT * FROM gu|ll"), tables })!
-    const first = hints.list[0]
-    editor.replaceRange(typeof first === "string" ? first : first.text, hints.from, hints.to)
-    expect(editor.getValue()).toBe("SELECT * FROM gull")
+  it("replaces an existing name when completing in the middle of a word", async () => {
+    const context = at({ sql: "SELECT * FROM gu|ll" })
+    const result = (await complete(context))!
+    expect(applyFirst({ context, result })).toBe("SELECT * FROM gull")
   })
 
   it.each([
-    ["text/x-pgsql", '"Bird List"'],
-    ["text/x-mysql", "`Bird List`"],
-    ["text/x-mssql", "[Bird List]"],
-  ])("quotes names containing spaces in %s", (mode, expected) => {
-    const cm = CodeMirror(document.createElement("div"), { mode, value: "SELECT * FROM bi" })
-    cm.setCursor(CodeMirror.Pos(0, 16))
-    const hints = sqlHints({
-      editor: cm,
-      tables: buildSqlTables({ birds: { name: "Bird List", schema: {} } }),
-    })
-    expect(hints?.list).toContainEqual(expect.objectContaining({ text: expected }))
+    { dialect: PostgreSQL, name: "Bird List", expected: '"Bird List"' },
+    { dialect: MySQL, name: "Bird List", expected: "`Bird List`" },
+    { dialect: MSSQL, name: "Bird List", expected: "[Bird List]" },
+    { dialect: PostgreSQL, name: 'Bird"List', expected: '"Bird""List"' },
+    { dialect: MSSQL, name: "Bird]List", expected: "[Bird]]List]" },
+  ])("quotes the table as $expected", async ({ dialect, name, expected }) => {
+    const context = at({ sql: "SELECT * FROM bi|", dialect })
+    const source = sqlHints({ dialect, entities: { birds: { name, schema: {} } } })
+    const result = (await source(context))!
+    expect(applyFirst({ context, result })).toBe(`SELECT * FROM ${expected}`)
   })
 
-  it("triggers for two characters, a qualifier or a binding", () => {
-    expect(shouldSuggest(at("SELECT g|"))).toBe(false)
-    expect(shouldSuggest(at("SELECT gu|"))).toBe(true)
-    expect(shouldSuggest(at("SELECT g.|"))).toBe(true)
-    expect(shouldSuggest(at("SELECT {{|}}"))).toBe(true)
+  it("triggers for two characters, a qualifier or a binding", async () => {
+    expect(await suggestions("SELECT g|")).toBeUndefined()
+    expect(await suggestions("SELECT gu|")).toEqual(["gull"])
+    expect(await suggestions("SELECT gull.|")).toEqual(["species", "store"])
+    expect(await suggestions("SELECT {{|}}")).toEqual(["species"])
   })
 })

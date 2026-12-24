@@ -1,11 +1,16 @@
 import type { Query } from "@supertoolmake/types"
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import QueryEditor from "./QueryEditor.svelte"
 import QueryWorkspace from "./QueryWorkspace.svelte"
 
 const preview = vi.hoisted(() => vi.fn())
 
 vi.mock("@/stores/builder", () => ({ queries: { preview } }))
+vi.mock("@/stores/portal", async () => {
+  const { readable } = await import("svelte/store")
+  return { themeStore: readable({ theme: "light" }) }
+})
 vi.mock("./AccessLevelSelect.svelte", () => import("../common/tests/MockSelect.svelte"))
 vi.mock("./ConnectedQueryScreens.svelte", () => import("../common/tests/MockIcon.svelte"))
 
@@ -133,6 +138,21 @@ describe("Query workspace", () => {
     await fireEvent.click(run)
     expect(await screen.findByText("No rows returned.")).toBeTruthy()
     expect(screen.queryByText("Gull")).toBeNull()
+  })
+
+  it("runs from the SQL editor without inserting a blank line", async () => {
+    preview.mockResolvedValue({ rows: [{ species: "Gull" }] })
+    const { container } = renderWorkspace()
+    const onChange = vi.fn()
+    const { component } = render(QueryEditor, {
+      target: container.querySelector<HTMLElement>(".editor")!,
+      props: { mode: "sql", value: query.fields.sql, onChange },
+    })
+    component.focus()
+    await fireEvent.keyDown(document.activeElement!, { key: "Enter", ctrlKey: true })
+
+    expect(await screen.findByText("Gull")).toBeTruthy()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it("runs from bindings and flags results after edits", async () => {
