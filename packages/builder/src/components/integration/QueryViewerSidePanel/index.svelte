@@ -1,7 +1,8 @@
 <script lang="ts">
-import { Icon } from "@supertoolmake/bbui"
+import { ActionButton, Icon, notifications } from "@supertoolmake/bbui"
 import type { PreviewQueryResponse, Query } from "@supertoolmake/types"
 import { onMount } from "svelte"
+import { jsonFile } from "./jsonResults"
 import JSONPanel from "./JSONPanel.svelte"
 import PreviewPanel from "./PreviewPanel.svelte"
 
@@ -29,6 +30,23 @@ let resultTab = initialView?.resultTab ?? primary
 let hadResponse = !!response
 let limit = initialView?.limit ?? initialLimit
 let output: HTMLDivElement
+let downloading = false
+
+async function downloadJSON() {
+  downloading = true
+  try {
+    const file = await jsonFile(rows)
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(file)
+    link.download = "query-results.json"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch {
+    notifications.error("Could not download the query results.")
+  } finally {
+    downloading = false
+  }
+}
 
 export function getView(): ResultView {
   return { resultTab, limit, scrollTop: output.scrollTop, scrollLeft: output.scrollLeft }
@@ -101,6 +119,17 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
         {/if}
       {/if}
     </div>
+    {#if resultTab === "JSON" && response && !error && !running && !collapsed}
+      <ActionButton
+        quiet
+        size="S"
+        icon="download-simple"
+        disabled={downloading}
+        on:click={downloadJSON}
+      >
+        {downloading ? "Preparing…" : "Download JSON"}
+      </ActionButton>
+    {/if}
     <button
       class="toggle"
       aria-expanded={!collapsed}
@@ -134,7 +163,7 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
         {rest ? "The response body was empty." : "No rows returned."}
       </div>
     {:else if resultTab === "JSON"}
-      <JSONPanel data={rows.length === 1 ? rows[0] : rows} />
+      <JSONPanel {rows} />
     {:else}
       <PreviewPanel {schema} {rows} bind:limit />
     {/if}
