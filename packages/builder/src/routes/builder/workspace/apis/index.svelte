@@ -1,22 +1,21 @@
 <script lang="ts">
 import { goto } from "@roxi/routify"
 import { onMount } from "svelte"
-import { datasources } from "@/stores/builder"
-import { helpers } from "@supertoolmake/shared-core"
-
-$goto
+import { apiNavigation } from "@/stores/builder/apiNavigation"
 
 onMount(() => {
-  const nonSqlDatasources = ($datasources.list || []).filter(
-    (datasource) => !helpers.isSQL(datasource)
-  )
-
-  if (nonSqlDatasources.length) {
-    $goto(`../datasource/[datasourceId]`, {
-      datasourceId: nonSqlDatasources[0]._id ?? "",
-    })
+  const { firstQueryId, firstConnectorId } = $apiNavigation
+  const base = "/builder/workspace/apis"
+  if (firstQueryId) {
+    $goto(`${base}/query/[queryId]`, { queryId: firstQueryId }, { mode: "replace" })
+  } else if (firstConnectorId) {
+    $goto(
+      `${base}/datasource/[datasourceId]`,
+      { datasourceId: firstConnectorId },
+      { mode: "replace" }
+    )
   } else {
-    $goto("../new")
+    $goto(`${base}/new`, {}, { mode: "replace" })
   }
 })
 </script>

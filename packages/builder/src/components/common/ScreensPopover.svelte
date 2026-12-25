@@ -2,7 +2,8 @@
 import { ActionButton, List, ListItem, PopoverAlignment } from "@supertoolmake/bbui"
 import type { ScreenUsage } from "@supertoolmake/types"
 import DetailPopover from "@/components/common/DetailPopover.svelte"
-import { appStore, workspaceAppStore } from "@/stores/builder"
+import { buildScreenDesignUrl } from "@/helpers/urls"
+import { workspaceAppStore } from "@/stores/builder"
 
 export let screens: ScreenUsage[] = []
 export let icon = "desktop"
@@ -57,7 +58,7 @@ $: hasManyWorkspaceApps = $workspaceAppStore.workspaceApps.length > 1
         {#each appScreens as screen}
           <ListItem
             title={screen.url}
-            url={`/builder/workspace/design/${screen._id}`}
+            url={buildScreenDesignUrl(screen)}
             showArrow
           />
         {/each}

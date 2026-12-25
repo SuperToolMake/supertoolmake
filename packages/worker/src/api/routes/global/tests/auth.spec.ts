@@ -6,9 +6,11 @@ import { generator, mocks, structures, TestConfiguration } from "../../../../tes
 
 const sendMailMock = mocks.email.mock()
 
-import { constants } from "@supertoolmake/backend-core"
+import { constants, redis } from "@supertoolmake/backend-core"
 import nock from "nock"
 import type { Response } from "superagent"
+import { withEnv } from "../../../../environment"
+import { ipKey } from "../../../../middleware/ipLockout"
 import * as userSdk from "../../../../sdk/users"
 
 function getAuthCookie(response: Response) {
@@ -50,12 +52,10 @@ describe("/api/global/auth", () => {
   describe("password", () => {
     describe("POST /api/global/auth/:tenantId/login", () => {
       const flushIpCounters = async () => {
-        await config.doInTenant(async () => {
-          const { cache } = require("@supertoolmake/backend-core")
-          for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
-            await cache.destroy(`auth:login:ip:${ip}`)
-          }
-        })
+        const client = await redis.clients.getCacheClient()
+        for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
+          await client.delete(ipKey(ip))
+        }
       }
 
       beforeEach(flushIpCounters)
@@ -125,7 +125,6 @@ describe("/api/global/auth", () => {
           const email = config.user!.email!
           const correctPassword = config.userPassword
           const wrongPassword = "incorrect123"
-          const { withEnv } = require("../../../../environment")
 
           await withEnv(
             {
@@ -170,7 +169,6 @@ describe("/api/global/auth", () => {
           const tenantId = config.tenantId!
           const email = "missing@example.com"
           const password = "incorrect123"
-          const { withEnv } = require("../../../../environment")
 
           await withEnv(
             {
@@ -200,18 +198,49 @@ describe("/api/global/auth", () => {
       })
 
       describe("IP lockout", () => {
-        it("returns 429 with Retry-After once the IP limit is exceeded", async () => {
-          const { withEnv } = require("../../../../environment")
-          const tenantId = config.tenantId!
-          const email = config.user!.email!
-          const password = config.userPassword
+        it("allows repeated successful logins from the same IP", async () => {
+          await withEnv({ LOGIN_IP_LOCKOUT_LIMIT: 1 }, async () => {
+            const tenantId = config.tenantId!
+            const email = config.user!.email!
+            await config.api.auth.login(tenantId, email, config.userPassword)
+            const response = await config.api.auth.login(tenantId, email, config.userPassword)
 
+            expectSetAuthCookie(response)
+          })
+        })
+
+        it("counts failures across accounts even with a successful login in between", async () => {
           await withEnv({ LOGIN_IP_LOCKOUT_LIMIT: 2, LOGIN_LOCKOUT_SECONDS: 900 }, async () => {
-            await config.api.auth.login(tenantId, email, password)
-            await config.api.auth.login(tenantId, email, password)
+            const tenantId = config.tenantId!
+            const email = config.user!.email!
+            await config.api.auth.login(tenantId, email, "incorrect123", { status: 403 })
+            await config.api.auth.login(tenantId, email, config.userPassword)
+            await config.api.auth.login(tenantId, "another@example.com", "incorrect123", {
+              status: 403,
+            })
 
-            const res = await config.api.auth.login(tenantId, email, password, { status: 429 })
-            expect(res.headers["retry-after"]).toBe("900")
+            const response = await config.api.auth.login(tenantId, email, config.userPassword, {
+              status: 429,
+            })
+            expect(response.headers["retry-after"]).toBe("900")
+            expect(response.body.message).toBe("Too many login attempts. Try again later.")
+          })
+        })
+
+        it("does not count requests rejected by an existing account lock", async () => {
+          await withEnv({ LOGIN_IP_LOCKOUT_LIMIT: 2, LOGIN_MAX_FAILED_ATTEMPTS: 1 }, async () => {
+            const tenantId = config.tenantId!
+            for (let i = 0; i < 2; i++) {
+              await config.api.auth.login(tenantId, "locked@example.com", "incorrect123", {
+                status: 403,
+              })
+            }
+            const response = await config.api.auth.login(
+              tenantId,
+              config.user!.email!,
+              config.userPassword
+            )
+            expectSetAuthCookie(response)
           })
         })
       })

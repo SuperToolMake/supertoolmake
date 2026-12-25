@@ -142,8 +142,7 @@ function deriveSchemaFromJson(parsedJson) {
   }
 }
 
-async function onJsonUpdate({ detail }) {
-  const input = detail.value
+async function onJsonUpdate(input) {
   json = input
   try {
     // check json valid first
@@ -265,7 +264,7 @@ onMount(() => {
           Provide a sample JSON blob here to automatically determine your
           schema.
         </Body>
-        <Editor mode="json" on:change={onJsonUpdate} value={json} />
+        <Editor mode="json" onChange={onJsonUpdate} value={json} />
       </Layout>
     </Tab>
   </Tabs>

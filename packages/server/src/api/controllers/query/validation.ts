@@ -7,7 +7,7 @@ function baseQueryValidation() {
   return {
     _id: OPTIONAL_STRING,
     _rev: OPTIONAL_STRING,
-    fields: z.looseObject({}),
+    fields: z.looseObject({ workspaceHeaders: z.array(z.string()).optional() }),
     datasourceId: z.string(),
     readable: z.boolean().optional(),
     parameters: z

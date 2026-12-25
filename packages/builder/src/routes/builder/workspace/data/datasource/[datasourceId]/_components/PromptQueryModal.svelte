@@ -3,30 +3,26 @@ import { Body, Heading, Modal, ModalContent } from "@supertoolmake/bbui"
 import { goto as gotoStore, params as paramsStore } from "@roxi/routify"
 import { datasources } from "@/stores/builder"
 
-$goto
-$params
-
-const handleOpen = (modal, params) => {
-  if (params["?promptQuery"] && modal?.show) {
-    modal.show()
-    history.replaceState({}, null, window.location.pathname)
-  }
-}
-
 let modal
 $: params = $paramsStore
 $: goto = $gotoStore
-$: handleOpen(modal, params)
+$: if (params.promptQuery === "true" && modal) {
+  modal.show()
+}
 $: selectedDatasource = $datasources.selected
 $: confirmText = selectedDatasource?.source === "REST" ? "Add action" : "Create new query"
 </script>
 
-<Modal bind:this={modal}>
+<Modal
+  bind:this={modal}
+  on:cancel={() => goto("$leaf", { datasourceId: params.datasourceId }, { mode: "replace" })}
+>
   <ModalContent
     size="L"
     cancelText="Cancel"
     {confirmText}
-    onConfirm={() => goto(`../../query/new/${params["datasourceId"]}`)}
+    onConfirm={() =>
+      goto("../../../query/new/[datasourceId]", { datasourceId: params.datasourceId }, { mode: "replace" })}
     showCloseIcon={false}
   >
     <div slot="header" class="header">

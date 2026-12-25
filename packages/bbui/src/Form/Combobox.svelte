@@ -65,6 +65,7 @@ const onChange = (event: CustomEvent<string | undefined>) => {
     {popoverAutoWidth}
     {wrapText}
     on:change={onChange}
+    on:input
     on:pick
     on:type
     on:blur

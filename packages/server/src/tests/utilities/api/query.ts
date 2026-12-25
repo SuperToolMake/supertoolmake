@@ -5,10 +5,31 @@ import type {
   PreviewQueryRequest,
   PreviewQueryResponse,
   Query,
+  UpdateQueryVariablesRequest,
+  UpdateWorkspaceAPIRequest,
+  WorkspaceAPIResponse,
 } from "@supertoolmake/types"
 import { type Expectations, TestAPI } from "./base"
 
 export class QueryAPI extends TestAPI {
+  getWorkspaceAPI = () => this._get<WorkspaceAPIResponse>("/api/workspace/apis")
+
+  saveWorkspaceAPI = ({
+    body,
+    expectations,
+  }: {
+    body: UpdateWorkspaceAPIRequest
+    expectations?: Expectations
+  }) => this._put<WorkspaceAPIResponse>("/api/workspace/apis", { body, expectations })
+
+  updateQueryVariables = ({
+    body,
+    expectations,
+  }: {
+    body: UpdateQueryVariablesRequest
+    expectations?: Expectations
+  }) => this._put<WorkspaceAPIResponse>("/api/workspace/apis/variables", { body, expectations })
+
   save = async (body: Query, expectations?: Expectations): Promise<Query> => {
     return await this._post<Query>(`/api/queries`, { body, expectations })
   }

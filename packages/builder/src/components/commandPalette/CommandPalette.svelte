@@ -1,6 +1,6 @@
 <script>
 import { Context, Detail, Icon, Input, ModalContent, notifications } from "@supertoolmake/bbui"
-import { BUILDER_URLS, ThemeOptions } from "@supertoolmake/shared-core"
+import { BUILDER_URLS } from "@supertoolmake/shared-core"
 import { goto, isActive } from "@roxi/routify"
 import { getContext } from "svelte"
 import { API } from "@/api"
@@ -11,10 +11,11 @@ import {
   datasources,
   previewStore,
   queries,
+  queryDatasources,
   sortedScreens,
   tables,
 } from "@/stores/builder"
-import { themeStore } from "@/stores/portal"
+import { builderThemeOptions, themeStore } from "@/stores/portal/theme"
 
 $goto
 $isActive
@@ -82,11 +83,8 @@ const tableCommands = (tables) => {
 }
 
 const queryCommands = (queries) => {
-  const datasourceLookup = new Map(
-    ($datasources.list || []).map((datasource) => [datasource._id, datasource])
-  )
   return queries.map((query) => {
-    const datasource = datasourceLookup.get(query.datasourceId)
+    const datasource = $queryDatasources.byId.get(query.datasourceId)
     const isRest = datasource?.source === IntegrationTypes.REST
     return {
       type: "Query",
@@ -107,7 +105,8 @@ const screenCommands = (screens) => {
     name: screen.routing.route,
     icon: "browser",
     action: () =>
-      $goto(`/builder/workspace/design/:screenId/:componentId`, {
+      $goto("/builder/workspace/design/[workspaceAppId]/[screenId]/[componentId]", {
+        workspaceAppId: screen.workspaceAppId,
         screenId: screen._id,
         componentId: `${screen._id}-screen`,
       }),
@@ -116,7 +115,7 @@ const screenCommands = (screens) => {
 }
 
 const themeCommands = () => {
-  return ThemeOptions.map((themeMeta) => ({
+  return builderThemeOptions.map((themeMeta) => ({
     type: "Change Builder Theme",
     name: themeMeta.name,
     icon: "palette",

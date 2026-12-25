@@ -1,122 +1,98 @@
 <script lang="ts">
-import {
-  ActionButton,
-  Body,
-  Button,
-  Divider,
-  List,
-  ListItem,
-  PopoverAlignment,
-} from "@supertoolmake/bbui"
-import { RestAuthType } from "@supertoolmake/types"
-import { goto as gotoStore } from "@roxi/routify"
 import { onMount } from "svelte"
-import DetailPopover from "@/components/common/DetailPopover.svelte"
+import { ActionButton, ActionMenu, Icon, MenuItem, MenuSeparator } from "@supertoolmake/bbui"
+import { RestAuthType, type RestQueryFields } from "@supertoolmake/types"
 import { bb } from "@/stores/bb"
 import { oauth2 } from "@/stores/builder"
 
-function addBasicConfiguration() {
-  goto(`/builder/workspace/apis/datasource/[datasourceId]`, {
-    datasourceId,
-    tab: "Authentication",
-  })
+interface Config {
+  label: string
+  value: string
+  type?: RestAuthType
 }
-
-function addOAuth2Configuration() {
-  bb.settings("/general/oauth2")
-}
-
-function selectConfiguration(id: string, type?: RestAuthType) {
-  if (authConfigId === id) {
-    authConfigId = undefined
-    authConfigType = undefined
-  } else {
-    authConfigId = id
-    authConfigType = type
-  }
-  popover.hide()
-}
-
-$: goto = $gotoStore
-
-type Config = { label: string; value: string }
 
 export let authConfigId: string | undefined
-export let authConfigType: RestAuthType | undefined
 export let authConfigs: Config[]
-export let datasourceId: string
+export let disabled = false
+export let onChange: (auth: Pick<RestQueryFields, "authConfigId" | "authConfigType">) => void
 
-let popover: DetailPopover
-let allConfigs: Config[]
+let previousSelection: string | undefined
 
-$: allConfigs = [
+$: options = [
   ...authConfigs,
-  ...$oauth2.configs.map((c) => ({
-    label: c.name,
-    value: c._id,
+  ...$oauth2.configs.map((config) => ({
+    label: `${config.name} (OAuth2)`,
+    value: config._id,
+    type: RestAuthType.OAUTH2,
   })),
 ]
-$: authConfig = allConfigs.find((c) => c.value === authConfigId)
+$: selected = options.find((option) => option.value === authConfigId)
 
-$: title = !authConfig ? "Authentication" : `Auth: ${authConfig.label}`
+$: {
+  // Only clear a previously available selection, never one that is still loading.
+  if (previousSelection && previousSelection === authConfigId && !selected) {
+    onChange({ authConfigId: undefined, authConfigType: undefined })
+  }
+  previousSelection = selected?.value
+}
+
+const selectConfiguration = (config?: Config) => {
+  if (config?.value === authConfigId) return
+  onChange({ authConfigId: config?.value, authConfigType: config?.type })
+}
 
 onMount(() => {
   oauth2.fetch()
 })
 </script>
 
-<DetailPopover bind:this={popover} {title} align={PopoverAlignment.Right}>
-  <div slot="anchor">
-    <ActionButton icon="lock" quiet selected>
-      {#if !authConfig}
-        Authentication
-      {:else}
-        Auth: {authConfig.label}
-      {/if}
+<ActionMenu align="right" minWidth={280} {disabled}>
+  <svelte:fragment slot="control" let:open>
+    <ActionButton quiet selected={open} {disabled}>
+      <span class="label" class:configured={!!selected} title={selected?.label}>
+        <Icon
+          name={selected ? "lock" : "lock-open"}
+          weight={selected ? "fill" : "regular"}
+          color="var(--spectrum-global-color-gray-600)"
+          hidden
+        />
+        Auth
+        <span class="sr-only">{selected?.label || "None"}</span>
+      </span>
     </ActionButton>
-  </div>
+  </svelte:fragment>
 
-  <Body size="S" color="var(--spectrum-global-color-gray-700)">
-    Basic & Bearer Authentication
-  </Body>
+  {#each [undefined, ...options] as option}
+    <MenuItem on:click={() => selectConfiguration(option)}>
+      {option?.label ?? "No auth"}
+      <svelte:fragment slot="right">
+        {#if option === selected}
+          <Icon name="check" size="S" />
+        {/if}
+      </svelte:fragment>
+    </MenuItem>
+  {/each}
+  <MenuSeparator />
+  <MenuItem icon="plus" on:click={() => bb.settings("/apis/config")}>
+    Add authentication
+  </MenuItem>
+</ActionMenu>
 
-  {#if authConfigs.length}
-    <List>
-      {#each authConfigs as config}
-        <ListItem
-          title={config.label}
-          on:click={() => selectConfiguration(config.value)}
-          selected={config.value === authConfigId}
-        />
-      {/each}
-    </List>
-  {/if}
-  <div>
-    <Button secondary icon="plus" on:click={addBasicConfiguration}
-      >Add config</Button
-    >
-  </div>
-
-  <Divider />
-
-  <Body size="S" color="var(--spectrum-global-color-gray-700)">
-    OAuth 2.0 (Token-Based Authentication)
-  </Body>
-
-  {#if $oauth2.configs.length}
-    <List>
-      {#each $oauth2.configs as config}
-        <ListItem
-          title={config.name}
-          on:click={() => selectConfiguration(config._id, RestAuthType.OAUTH2)}
-          selected={config._id === authConfigId}
-        />
-      {/each}
-    </List>
-  {/if}
-  <div>
-    <Button secondary icon="plus" on:click={addOAuth2Configuration}
-      >Add OAuth2</Button
-    >
-  </div>
-</DetailPopover>
+<style>
+  .label {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-s);
+  }
+  .configured,
+  .label.configured :global(i) {
+    color: var(--larus-green, var(--spectrum-global-color-green-700));
+  }
+  .sr-only {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>

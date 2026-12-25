@@ -1,31 +1,12 @@
 <script>
-import {
-  Body,
-  Button,
-  Divider,
-  Heading,
-  Input,
-  Label,
-  Layout,
-  notifications,
-  RadioGroup,
-  Select,
-  Tab,
-  Table,
-  Tabs,
-  TextArea,
-} from "@supertoolmake/bbui"
+import { Body, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
 import { goto as gotoStore, params } from "@roxi/routify"
-import { cloneDeep } from "lodash/fp"
-import { onMount } from "svelte"
+import { cloneDeep, isEqual } from "lodash/fp"
+import { onMount, tick } from "svelte"
 import { EditorModes } from "@/components/common/CodeEditor"
 import CodeEditor from "@/components/common/CodeEditor/CodeEditor.svelte"
-import EditableLabel from "@/components/common/inputs/EditableLabel.svelte"
-import AccessLevelSelect from "@/components/integration/AccessLevelSelect.svelte"
-import JSONPreview from "@/components/integration/JSONPreview.svelte"
 import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
 import {
-  RestBodyTypes as bodyTypes,
   PaginationLocations,
   PaginationTypes,
   RawRestBodyTypes,
@@ -40,28 +21,32 @@ import {
 } from "@/dataBinding"
 import { capitalise } from "@/helpers"
 import restUtils, { customQueryIconColor } from "@/helpers/data/utils"
-import { getErrorMessage } from "@/helpers/errors"
-import { datasources, integrations, queries } from "@/stores/builder"
-import ConnectedQueryScreens from "./ConnectedQueryScreens.svelte"
+import { datasources, integrations, queries, workspaceApis } from "@/stores/builder"
+import { helpers } from "@supertoolmake/shared-core"
+import { RestAuthType, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
+import QueryWorkspace from "./QueryWorkspace.svelte"
 import DynamicVariableModal from "./DynamicVariableModal.svelte"
 import {
+  buildAuthConfigs,
   getBindingContext,
-  getDefaultRestAuthConfig,
   keyValueArrayToRecord,
   prettifyQueryRequestBody,
 } from "./query"
 import RestBodyInput from "./RestBodyInput.svelte"
 import AuthPicker from "./rest/AuthPicker.svelte"
+import WorkspaceHeaders from "./rest/WorkspaceHeaders.svelte"
 
 $: goto = $gotoStore
 $params
 
 export let queryId
 
-let query, datasource
+let editingUrl
+let urlField
+let query
+let workspace
 let breakQs = {},
   requestBindings = {}
-let saveId
 let response, schema, enabledHeaders
 let dynamicVariables = {},
   addVariableModal,
@@ -69,18 +54,15 @@ let dynamicVariables = {},
   globalDynamicBindings = {}
 let restBindings = getRestBindings()
 let nestedSchemaFields = {}
-let saving
-let queryNameLabel
+let saving = false
 let mounted = false
-let defaultAuthApplied = false
-let defaultAuthKey
-let lastSyncedQueryId
-let lastSyncedQueryName
+let originalVariables = {}
+let datasourceAuth
 
 function getSelectedQuery() {
   return cloneDeep(
     $queries.list.find((q) => q._id === queryId) || {
-      datasourceId: $params.datasourceId,
+      datasourceId: $params.datasourceId || WORKSPACE_API_CONFIG_ID,
       parameters: [],
       fields: {
         // only init the objects, everything else is optional strings
@@ -120,7 +102,15 @@ function buildUrl(base, qsObj) {
   return qs.length === 0 ? newUrl : `${newUrl}?${qs}`
 }
 
-function buildQuery(fromQuery, urlQueries, requestBindings) {
+function buildQuery({
+  fromQuery,
+  urlQueries,
+  requestBindings,
+  schema,
+  nestedSchemaFields,
+  enabledHeaders,
+  mergedBindings,
+}) {
   if (!fromQuery) {
     return
   }
@@ -142,42 +132,69 @@ function buildQuery(fromQuery, urlQueries, requestBindings) {
   return newQuery
 }
 
-function onUpdateBody(e) {
+function onUpdateBody(requestBody) {
   if (query) {
-    query.fields.requestBody = e.detail.requestBody
+    query.fields.requestBody = requestBody
   }
 }
 
-async function saveQuery(redirectIfNew = true) {
-  const toSave = builtQuery
+const setAuth = ({ authConfigId, authConfigType }) => {
+  const fields = { ...query.fields, authConfigId, authConfigType }
+  if (authConfigId === originalQuery.fields.authConfigId) {
+    fields.authConfigType = originalQuery.fields.authConfigType
+  }
+  if (!fields.authConfigId) delete fields.authConfigId
+  if (!fields.authConfigType) delete fields.authConfigType
+  query.fields = fields
+}
+
+async function saveQuery() {
+  const toSave = cloneDeep(builtQuery)
+  const variables = cloneDeep(dynamicVariables)
   saving = true
   try {
-    const isNew = !query._rev
-    const { _id } = await queries.save(toSave.datasourceId, toSave)
-    saveId = _id
-    if (dynamicVariables) {
-      datasource.config.dynamicVariables = rebuildVariables(saveId)
-      datasource = await datasources.save({
-        integration: integrationInfo,
-        datasource,
-      })
+    const saved =
+      toSave._id && isEqual(toSave, originalQuery)
+        ? toSave
+        : await queries.save(toSave.datasourceId, { ...toSave })
+    // Only advance the saved snapshot. The editor may have changed during the request.
+    const { _id, _rev } = saved
+    query._id = _id
+    query._rev = _rev
+    originalQuery = { ...toSave, _id, _rev }
+    if (!isEqual(variables, originalVariables)) {
+      if (toSave.datasourceId === WORKSPACE_API_CONFIG_ID) {
+        await workspaceApis.updateQueryVariables({
+          queryId: _id,
+          variables,
+          originalVariables,
+        })
+      } else {
+        const config = {
+          ...legacyDatasource.config,
+          dynamicVariables: rebuildVariables({
+            queryId: _id,
+            existing: legacyDatasource.config?.dynamicVariables,
+            values: variables,
+          }),
+        }
+        await datasources.save({
+          integration: integrationInfo,
+          datasource: { ...legacyDatasource, config },
+        })
+      }
+      originalVariables = variables
     }
 
     notifications.success(`Request saved successfully`)
-    if (isNew && redirectIfNew) {
-      isModified = false
+    await tick()
+    if (!queryId && !isModified && editingUrl === undefined) {
+      workspace.preservePreview(_id)
       goto(`/builder/workspace/apis/query/[queryId]`, {
         queryId: _id,
       })
     }
 
-    query = getSelectedQuery()
-    query.fields.requestBody = prettifyQueryRequestBody(query, mergedBindings)
-
-    // Force rebuilding original query
-    originalQuery = null
-
-    queryNameLabel.disableEditingState()
     return { ok: true }
   } catch (e) {
     console.error("Error saving query:", e)
@@ -189,7 +206,7 @@ async function saveQuery(redirectIfNew = true) {
   return { ok: false }
 }
 
-const validateQuery = async () => {
+const validateQuery = () => {
   const forbiddenBindings = /{{\s?user(\.(\w|\$)*\s?|\s?)}}/g
   const bindingError = new Error("'user' is a protected binding and cannot be used")
 
@@ -214,39 +231,11 @@ const validateQuery = async () => {
   })
 }
 
-async function runQuery() {
-  try {
-    await validateQuery()
-    response = await queries.preview(builtQuery)
-    if (response.rows.length === 0) {
-      notifications.info("Request did not return any data")
-    } else {
-      response.info = response.info || { code: 200 }
-      // if existing schema, copy over what it is
-      if (schema) {
-        for (let [name, field] of Object.entries(response.schema)) {
-          if (!schema[name]) {
-            schema[name] = field
-          }
-        }
-      }
-      schema = response.schema
-      nestedSchemaFields = response.nestedSchemaFields
-      notifications.success("Request sent successfully")
-    }
-  } catch (error) {
-    notifications.error(`Query Error: ${getErrorMessage(error)}`)
+const handleResult = (result) => {
+  if (result.rows.length) {
+    schema = result.schema
+    nestedSchemaFields = result.nestedSchemaFields
   }
-}
-
-const buildAuthConfigs = (datasource) => {
-  if (datasource?.config?.authConfigs) {
-    return datasource.config.authConfigs.map((c) => ({
-      label: c.name,
-      value: c._id,
-    }))
-  }
-  return []
 }
 
 // convert dynamic variables list to simple key/val object
@@ -265,24 +254,10 @@ const getDynamicVariables = (datasource, queryId, matchFn) => {
 }
 
 // convert dynamic variables object back to a list, enrich with query id
-const rebuildVariables = (queryId) => {
-  let variables = []
-  if (dynamicVariables) {
-    variables = Object.entries(dynamicVariables).map((entry) => {
-      return {
-        name: entry[0],
-        value: entry[1],
-        queryId,
-      }
-    })
-  }
-
-  let existing = datasource?.config?.dynamicVariables || []
-  // remove existing query variables (for changes and deletions)
-  existing = existing.filter((variable) => variable.queryId !== queryId)
-  // re-add the new query variables
-  return [...existing, ...variables]
-}
+const rebuildVariables = ({ queryId, existing = [], values }) => [
+  ...existing.filter((variable) => variable.queryId !== queryId),
+  ...Object.entries(values).map(([name, value]) => ({ name, value, queryId })),
+]
 
 const shouldShowVariables = (dynamicVariables, variablesReadOnly) => {
   return Boolean(
@@ -295,7 +270,11 @@ const shouldShowVariables = (dynamicVariables, variablesReadOnly) => {
 const urlChanged = (evt) => {
   breakQs = {}
   const fullUrl = evt.detail
-  if (!fullUrl) return
+  editingUrl = undefined
+  if (!fullUrl) {
+    query.fields.path = ""
+    return
+  }
 
   const [basePath, qs] = fullUrl?.split("?") || []
 
@@ -316,28 +295,27 @@ const urlChanged = (evt) => {
   }
 }
 
+$: legacyDatasource =
+  query?.datasourceId === WORKSPACE_API_CONFIG_ID
+    ? undefined
+    : $datasources.list.find((ds) => ds._id === query?.datasourceId)
+$: sharedConfig = $workspaceApis.datasource.config || {}
+$: datasource = {
+  ...(legacyDatasource || $workspaceApis.datasource),
+  config: helpers.mergeRestConfig({
+    workspace: sharedConfig,
+    datasource: legacyDatasource && (legacyDatasource.config || {}),
+    fields: query?.fields || {},
+  }),
+}
+$: workspaceHeaders = Object.keys(sharedConfig.defaultHeaders || {})
+$: localHeaders = new Set(
+  [
+    ...Object.keys(legacyDatasource?.config?.defaultHeaders || {}),
+    ...Object.keys(query?.fields.headers || {}),
+  ].map((name) => name.toLowerCase())
+)
 $: staticVariables = datasource?.config?.staticVariables || {}
-$: if (query?._id && query._id !== lastSyncedQueryId) {
-  lastSyncedQueryId = query._id
-  lastSyncedQueryName = query.name
-}
-$: if (mounted && queryId && $queries.list && query) {
-  const updatedQuery = $queries.list.find((q) => q._id === queryId)
-  if (updatedQuery?._rev && updatedQuery._rev !== query._rev) {
-    query._rev = updatedQuery._rev
-  }
-  if (
-    updatedQuery &&
-    lastSyncedQueryName !== undefined &&
-    updatedQuery.name !== lastSyncedQueryName &&
-    query.name === lastSyncedQueryName
-  ) {
-    query.name = updatedQuery.name
-  }
-  if (updatedQuery) {
-    lastSyncedQueryName = updatedQuery.name
-  }
-}
 
 $: customRequestBindings = toBindingsArray(requestBindings, "Binding", "Bindings")
 $: globalDynamicRequestBindings = toBindingsArray(globalDynamicBindings, "Dynamic", "Dynamic")
@@ -369,14 +347,17 @@ $: verbOptions = Object.keys(queryConfig || {}).map((verb) => {
   return {
     value: verb,
     label,
-    colour: customQueryIconColor(verb),
   }
 })
 $: url = buildUrl(query?.fields?.path, breakQs)
 $: checkQueryName(url)
 $: responseSuccess = response?.info?.code >= 200 && response?.info?.code < 400
 $: isGet = query?.queryVerb === "read"
-$: authConfigs = buildAuthConfigs(datasource)
+$: sharedAuth = buildAuthConfigs($workspaceApis.datasource)
+$: authConfigs =
+  datasourceAuth && datasourceAuth.value === originalQuery?.fields.authConfigId
+    ? [datasourceAuth, ...sharedAuth.filter((option) => option.value !== datasourceAuth.value)]
+    : sharedAuth
 $: schemaReadOnly = !responseSuccess
 $: variablesReadOnly = !responseSuccess
 $: showVariablesTab = shouldShowVariables(dynamicVariables, variablesReadOnly)
@@ -384,29 +365,20 @@ $: hasSchema = Object.keys(schema || {}).length !== 0
 
 $: runtimeUrlQueries = readableToRuntimeMap(mergedBindings, breakQs)
 
-$: builtQuery = buildQuery(query, runtimeUrlQueries, requestBindings)
+$: builtQuery = buildQuery({
+  fromQuery: query,
+  urlQueries: runtimeUrlQueries,
+  requestBindings,
+  schema,
+  nestedSchemaFields,
+  enabledHeaders,
+  mergedBindings,
+})
 $: originalQuery = mounted ? (originalQuery ?? cloneDeep(builtQuery)) : undefined
-$: isModified = JSON.stringify(originalQuery) !== JSON.stringify(builtQuery)
+$: isModified = !isEqual(originalQuery, builtQuery) || !isEqual(originalVariables, dynamicVariables)
 $: prettyBody = query?.fields?.requestBody
   ? prettifyQueryRequestBody(query, mergedBindings)
   : undefined
-$: {
-  const key = query?._id || queryId || "new"
-  if (key !== defaultAuthKey) {
-    defaultAuthKey = key
-    defaultAuthApplied = false
-  }
-}
-$: if (!defaultAuthApplied && query && datasource && !queryId && !query._id) {
-  const defaultAuth = getDefaultRestAuthConfig(datasource)
-  if (defaultAuth && !query.fields?.authConfigId && !query.fields?.authConfigType) {
-    query.fields.authConfigId = defaultAuth.authConfigId
-    query.fields.authConfigType = defaultAuth.authConfigType
-    defaultAuthApplied = true
-  } else if (defaultAuth && (query.fields?.authConfigId || query.fields?.authConfigType)) {
-    defaultAuthApplied = true
-  }
-}
 
 const schemaMenuItems = [
   {
@@ -430,15 +402,28 @@ const responseHeadersMenuItems = [
 onMount(async () => {
   query = getSelectedQuery()
   schema = query.schema
+  nestedSchemaFields = query.nestedSchemaFields || {}
 
   try {
     // Clear any unsaved changes to the datasource
-    await datasources.init()
+    await Promise.all([datasources.init(), workspaceApis.fetch()])
+
+    await tick()
+    const { authConfigId, authConfigType } = query.fields
+    if (authConfigId && authConfigType !== RestAuthType.OAUTH2) {
+      // Keep an existing datasource credential visible only on its original request.
+      datasourceAuth = buildAuthConfigs(legacyDatasource).find(
+        (option) => option.value === authConfigId
+      )
+      if (!datasourceAuth && !sharedAuth.some((option) => option.value === authConfigId)) {
+        delete query.fields.authConfigId
+        delete query.fields.authConfigType
+      }
+    }
   } catch {
     notifications.error("Error getting datasources")
   }
 
-  datasource = $datasources.list.find((ds) => ds._id === query?.datasourceId)
   const datasourceUrl = datasource?.config.url
   const qs = query?.fields.queryString
   breakQs = restUtils.breakQueryString(encodeURI(qs ?? ""))
@@ -500,6 +485,7 @@ onMount(async () => {
 
   query.fields.requestBody = prettifyQueryRequestBody(query, mergedBindings)
 
+  originalVariables = cloneDeep(dynamicVariables)
   mounted = true
 })
 </script>
@@ -509,389 +495,286 @@ onMount(async () => {
   {dynamicVariables}
   bind:binding={varBinding}
   bind:this={addVariableModal}
-  on:change={saveQuery}
+  onChange={variables => dynamicVariables = variables}
 />
-{#if query && queryConfig}
-  <div class="inner">
-    <div class="top">
-      <Layout gap="S">
-        <div class="top-bar">
-          <EditableLabel
-            bind:this={queryNameLabel}
-            type="heading"
-            bind:value={query.name}
-            defaultValue="Untitled"
-            on:change={() => (query.flags.urlName = false)}
-            on:save={saveQuery}
+{#if query && queryConfig && mounted}
+  <QueryWorkspace
+    bind:this={workspace}
+    bind:response
+    rest
+    query={builtQuery}
+    tabs={[
+      "Params",
+      "Headers",
+      "Body",
+      "Bindings",
+      "Pagination",
+      "Transformer",
+    ]}
+    initialTab={isGet ? "Params" : "Body"}
+    {saving}
+    save={saveQuery}
+    focusQuery={() => urlField.querySelector("input")?.focus()}
+    canRun={!!(editingUrl ?? url)}
+    canSave={isModified || (editingUrl !== undefined && editingUrl !== url)}
+    onRename={name => {
+      query.flags.urlName = false
+      query.name = name
+    }}
+    saveHint={hasSchema ? "" : "Send the request first to generate a schema"}
+    validate={validateQuery}
+    onResult={handleResult}
+    showVariables={showVariablesTab}
+    let:tab
+  >
+    <div slot="request" class="url-block">
+      <div class="verb" style:--method-color={customQueryIconColor(query.queryVerb)}>
+        <Select
+          bind:value={query.queryVerb}
+          options={verbOptions}
+          placeholder={false}
+          tooltip="HTTP method"
+        />
+      </div>
+      <div class="url" bind:this={urlField}>
+        <Input
+          on:input={event => (editingUrl = event.currentTarget.value)}
+          on:blur={urlChanged}
+          value={url}
+          placeholder="https://example.com/endpoint"
+        />
+      </div>
+      <div class="auth">
+        <AuthPicker
+          authConfigId={query.fields.authConfigId}
+          {authConfigs}
+          disabled={saving}
+          onChange={setAuth}
+        />
+      </div>
+    </div>
+    {#if tab === "Bindings"}
+      <KeyValueBuilder
+        bind:object={requestBindings}
+        tooltip="Set the name of the binding which can be used in Handlebars statements throughout your query"
+        name="binding"
+        headings
+        keyPlaceholder="Binding name"
+        valuePlaceholder="Default"
+        bindings={[
+          ...dataSourceStaticBindings,
+          ...restBindings,
+          ...globalDynamicRequestBindings,
+        ]}
+        context={bindingPreviewContext}
+      />
+    {:else if tab === "Params"}
+      {#key breakQs}
+        <KeyValueBuilder
+          name="param"
+          defaults={breakQs}
+          headings
+          bindings={mergedBindings}
+          context={bindingPreviewContext}
+          onChange={entries => {
+            breakQs = keyValueArrayToRecord(entries)
+          }}
+        />
+      {/key}
+    {:else if tab === "Headers"}
+      <section class="headers" aria-label="Request headers">
+        <div class="header-title">
+          <Body size="S" weight="600">Request headers</Body>
+          <WorkspaceHeaders
+            names={workspaceHeaders}
+            overrides={localHeaders}
+            selected={query.fields.workspaceHeaders}
+            onChange={names => query.fields.workspaceHeaders = names}
           />
-          <div class="controls">
-            {#if query._id}
-              <ConnectedQueryScreens sourceId={query._id} />
-            {/if}
-            <div class="access">
-              <Label>Access</Label>
-              <AccessLevelSelect {query} {saveId} />
-            </div>
-          </div>
         </div>
-        <div class="url-block">
-          <div class="verb">
-            <Select
-              bind:value={query.queryVerb}
-              on:change={() => {}}
-              options={verbOptions}
-              getOptionValue={option => option.value}
-              getOptionLabel={option => option.label}
-              getOptionColour={option => option.colour}
-            />
-          </div>
-          <div class="url">
+        <KeyValueBuilder
+          bind:object={query.fields.headers}
+          bind:activity={enabledHeaders}
+          compact
+          toggle
+          name="request header"
+          headings
+          bindings={mergedBindings}
+          context={bindingPreviewContext}
+        />
+      </section>
+    {:else if tab === "Body"}
+      <RestBodyInput
+        bind:bodyType={query.fields.bodyType}
+        requestBody={prettyBody}
+        bindings={customRequestBindings}
+        {isGet}
+        onChange={onUpdateBody}
+      />
+    {:else if tab === "Pagination"}
+      <div class="pagination">
+        <Select
+          label="Pagination type"
+          bind:value={query.fields.pagination.type}
+          options={PaginationTypes}
+          placeholder="None"
+        />
+        {#if query.fields.pagination.type}
+          <Select
+            label="Pagination parameters location"
+            bind:value={query.fields.pagination.location}
+            options={PaginationLocations}
+            placeholder="Choose where to send pagination parameters"
+          />
+          <Input
+            label={query.fields.pagination.type === "page"
+              ? "Page number parameter name "
+              : "Request cursor parameter name"}
+            bind:value={query.fields.pagination.pageParam}
+          />
+          <Input
+            label={query.fields.pagination.type === "page"
+              ? "Page size parameter name"
+              : "Request limit parameter name"}
+            bind:value={query.fields.pagination.sizeParam}
+          />
+          {#if query.fields.pagination.type === "cursor"}
             <Input
-              on:blur={urlChanged}
-              value={url}
-              placeholder="http://www.api.com/endpoint"
+              label="Response body parameter name for cursor"
+              bind:value={query.fields.pagination.responseParam}
             />
-          </div>
-          <Button primary disabled={!url} on:click={runQuery}>Send</Button>
-          <Button
-            disabled={!query.name || !isModified || saving}
-            cta
-            on:click={saveQuery}
-            tooltip={!hasSchema
-              ? "Saving a query before sending will mean no schema is generated"
-              : null}
-            >Save
-          </Button>
-        </div>
-        <Tabs selected="Bindings" quiet noPadding noHorizPadding onTop>
-          <Tab title="Bindings">
-            <KeyValueBuilder
-              bind:object={requestBindings}
-              tooltip="Set the name of the binding which can be used in Handlebars statements throughout your query"
-              name="binding"
-              headings
-              keyPlaceholder="Binding name"
-              valuePlaceholder="Default"
-              bindings={[
-                ...dataSourceStaticBindings,
-                ...restBindings,
-                ...globalDynamicRequestBindings,
-              ]}
-              context={bindingPreviewContext}
-            />
-          </Tab>
-          <Tab title="Params">
-            {#key breakQs}
-              <KeyValueBuilder
-                name="param"
-                defaults={breakQs}
-                headings
-                bindings={mergedBindings}
-                context={bindingPreviewContext}
-                on:change={e => {
-                  breakQs = keyValueArrayToRecord(e.detail)
-                }}
-              />
-            {/key}
-          </Tab>
-          <Tab title="Headers">
-            <KeyValueBuilder
-              bind:object={query.fields.headers}
-              bind:activity={enabledHeaders}
-              toggle
-              name="header"
-              headings
-              bindings={mergedBindings}
-              context={bindingPreviewContext}
-            />
-          </Tab>
-          <Tab title="Body">
-            <RadioGroup
-              bind:value={query.fields.bodyType}
-              options={isGet ? [bodyTypes[0]] : bodyTypes}
-              direction="horizontal"
-              getOptionLabel={option => option.name}
-              getOptionValue={option => option.value}
-            />
-            <RestBodyInput
-              bodyType={query.fields.bodyType}
-              requestBody={prettyBody}
-              on:change={onUpdateBody}
-            />
-          </Tab>
-          <Tab title="Pagination">
-            <div class="pagination">
-              <Select
-                label="Pagination type"
-                bind:value={query.fields.pagination.type}
-                options={PaginationTypes}
-                placeholder="None"
-              />
-              {#if query.fields.pagination.type}
-                <Select
-                  label="Pagination parameters location"
-                  bind:value={query.fields.pagination.location}
-                  options={PaginationLocations}
-                  placeholer="Choose where to send pagination parameters"
-                />
-                <Input
-                  label={query.fields.pagination.type === "page"
-                    ? "Page number parameter name "
-                    : "Request cursor parameter name"}
-                  bind:value={query.fields.pagination.pageParam}
-                />
-                <Input
-                  label={query.fields.pagination.type === "page"
-                    ? "Page size parameter name"
-                    : "Request limit parameter name"}
-                  bind:value={query.fields.pagination.sizeParam}
-                />
-                {#if query.fields.pagination.type === "cursor"}
-                  <Input
-                    label="Response body parameter name for cursor"
-                    bind:value={query.fields.pagination.responseParam}
-                  />
-                {/if}
-              {/if}
-            </div>
-          </Tab>
-          <Tab title="Transformer">
-            <Layout noPadding>
-              <div class="embed">
-                <CodeEditor
-                  value={query.transformer}
-                  mode={EditorModes.JS}
-                  aiEnabled={false}
-                  on:change={e => (query.transformer = e.detail)}
-                />
-              </div>
-            </Layout>
-          </Tab>
-          <div class="auth-container">
-            <div></div>
-            <!-- spacer -->
-
-            <AuthPicker
-              bind:authConfigId={query.fields.authConfigId}
-              bind:authConfigType={query.fields.authConfigType}
-              {authConfigs}
-              datasourceId={datasource._id}
-            />
-          </div>
-        </Tabs>
-      </Layout>
-    </div>
-    <div class="bottom">
-      <Layout paddingY="S" gap="S">
-        <Divider />
-        {#if !response && Object.keys(schema || {}).length === 0}
-          <Heading size="M">Response</Heading>
-          <div class="placeholder">
-            <div class="placeholder-internal">
-              <Body size="XS" textAlign="center"
-                >{"enter a url in the textbox above and click send to get a response".toUpperCase()}</Body
-              >
-            </div>
-          </div>
-        {:else}
-          <Tabs
-            selected={!response ? "Schema" : "JSON"}
-            quiet
-            noPadding
-            noHorizPadding
-          >
-            {#if response}
-              <Tab title="JSON">
-                <div>
-                  <JSONPreview height={300} data={response.rows[0]} />
-                </div>
-              </Tab>
-            {/if}
-            {#if schema || response}
-              <Tab title="Schema">
-                <KeyValueBuilder
-                  bind:object={schema}
-                  name="schema"
-                  headings
-                  options={SchemaTypeOptionsExpanded}
-                  menuItems={schemaMenuItems}
-                  showMenu={!schemaReadOnly}
-                  readOnly={schemaReadOnly}
-                  compare={(option, value) => option.type === value?.type}
-                />
-              </Tab>
-            {/if}
-            {#if response}
-              <Tab title="Raw">
-                <TextArea disabled value={response.extra?.raw} height={300} />
-              </Tab>
-              <Tab title="Headers">
-                <KeyValueBuilder
-                  object={response.extra?.headers}
-                  readOnly
-                  menuItems={responseHeadersMenuItems}
-                  showMenu={true}
-                />
-              </Tab>
-              <Tab title="Preview">
-                <div class="table">
-                  {#if response}
-                    <Table
-                      schema={response?.schema}
-                      data={response?.rows}
-                      allowEditColumns={false}
-                      allowEditRows={false}
-                      allowSelectRows={false}
-                    />
-                  {/if}
-                </div>
-              </Tab>
-            {/if}
-            {#if showVariablesTab}
-              <Tab title="Dynamic Variables">
-                <Layout noPadding gap="S">
-                  <Body size="S">
-                    Create dynamic variables based on response body or headers
-                    from this query.
-                  </Body>
-                  <KeyValueBuilder
-                    bind:object={dynamicVariables}
-                    name="Variable"
-                    headings
-                    keyHeading="Name"
-                    keyPlaceholder="Variable name"
-                    valueHeading={`Value`}
-                    valuePlaceholder={`{{ value }}`}
-                    readOnly={variablesReadOnly}
-                  />
-                </Layout>
-              </Tab>
-            {/if}
-            {#if response}
-              <div class="stats">
-                <Label size="L">
-                  Status: <span class={responseSuccess ? "green" : "red"}
-                    >{response?.info.code}</span
-                  >
-                </Label>
-                <Label size="L">
-                  Time: <span class={responseSuccess ? "green" : "red"}
-                    >{response?.info.time}</span
-                  >
-                </Label>
-                <Label size="L">
-                  Size: <span class={responseSuccess ? "green" : "red"}
-                    >{response?.info.size}</span
-                  >
-                </Label>
-              </div>
-            {/if}
-          </Tabs>
+          {/if}
         {/if}
-      </Layout>
-    </div>
-  </div>
+      </div>
+    {:else if tab === "Transformer"}
+      <div class="embed">
+        <CodeEditor
+          value={query.transformer}
+          mode={EditorModes.JS}
+          aiEnabled={false}
+          on:change={e => (query.transformer = e.detail)}
+        />
+      </div>
+    {/if}
+    <svelte:fragment slot="result" let:resultTab>
+      {#if resultTab === "Schema"}
+        <KeyValueBuilder
+          bind:object={schema}
+          name="schema"
+          headings
+          options={SchemaTypeOptionsExpanded}
+          menuItems={schemaMenuItems}
+          showMenu={!schemaReadOnly}
+          readOnly={schemaReadOnly}
+          compare={(option, value) => option.type === value?.type}
+        />
+      {:else if resultTab === "Raw"}
+        <pre>{response.extra?.raw || ""}</pre>
+      {:else if resultTab === "Headers"}
+        <KeyValueBuilder
+          object={response.extra?.headers}
+          readOnly
+          menuItems={responseHeadersMenuItems}
+          showMenu={true}
+        />
+      {:else if resultTab === "Dynamic Variables"}
+        <Layout noPadding gap="S">
+          <Body size="S">
+            Create dynamic variables based on response body or headers from this
+            query.
+          </Body>
+          <KeyValueBuilder
+            bind:object={dynamicVariables}
+            name="Variable"
+            headings
+            keyHeading="Name"
+            keyPlaceholder="Variable name"
+            valueHeading={`Value`}
+            valuePlaceholder={`{{ value }}`}
+            readOnly={variablesReadOnly}
+          />
+        </Layout>
+      {/if}
+    </svelte:fragment>
+  </QueryWorkspace>
 {/if}
 
 <style>
-  .inner {
-    width: 960px;
-    margin: 0 auto;
-    height: 100%;
-  }
-
-  .table {
-    width: 960px;
-  }
-
   .url-block {
     display: flex;
-    gap: var(--spacing-s);
-    z-index: 200;
+    align-items: center;
+    padding-bottom: 6px;
   }
-
-  .verb {
-    flex: 1;
-  }
-
   .url {
-    flex: 4;
+    flex: 1;
+    min-width: 0;
   }
-
-  .top {
-    min-height: 50%;
+  .verb {
+    width: 98px;
   }
-
-  .bottom {
-    padding-bottom: 50px;
+  .verb :global(.spectrum-Picker) {
+    border-radius: 6px 0 0 6px;
+    border-color: var(--grey-4);
   }
-
-  .stats {
-    display: flex;
-    gap: var(--spacing-xl);
-    margin-left: auto !important;
-    margin-right: 0;
-    align-items: center;
+  .verb :global(.picker-label-text) {
+    color: var(--method-color);
+    font-weight: 600;
   }
-
-  .green {
-    color: #53a761;
+  :global(.spectrum--light) .verb :global(.picker-label-text) {
+    color: color-mix(in srgb, var(--method-color) 54%, black);
   }
-
-  .red {
-    color: #ea7d82;
+  .url :global(.spectrum-Textfield) {
+    border-radius: 0 6px 6px 0;
+    margin-left: -1px;
   }
-
-  .top-bar {
-    display: flex;
-    justify-content: space-between;
+  .verb:focus-within {
+    z-index: 1;
   }
-
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-m);
+  .auth {
+    margin-left: var(--spacing-s);
   }
-
-  .access {
-    display: flex;
-    gap: var(--spacing-m);
-    align-items: center;
+  .auth :global(button) {
+    max-width: 100%;
   }
-
-  .placeholder-internal {
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  .headers {
     display: flex;
     flex-direction: column;
-    width: 200px;
-    gap: var(--spacing-l);
+    height: 100%;
   }
-
-  .placeholder {
+  .header-title {
     display: flex;
-    margin-top: var(--spacing-xl);
-    justify-content: center;
-  }
-
-  .auth-container {
-    width: 100%;
-    display: flex;
+    align-items: center;
     justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
   }
-
   .pagination {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--spacing-m);
   }
-
-  .embed :global(.cm-editor) {
-    min-height: 200px;
-    border: 1px solid var(--spectrum-global-color-gray-400);
-    border-radius: 4px;
+  .embed {
+    height: 100%;
   }
-
-  .embed :global(.cm-gutters) {
-    border-top-left-radius: 4px;
-    border-bottom-left-radius: 4px;
+  .embed :global(.cm-editor) {
+    min-height: 160px;
+    border: 1px solid var(--grey-3);
+    border-radius: 6px;
+  }
+  @container (max-width: 550px) {
+    .url-block {
+      flex-wrap: wrap;
+    }
+    .auth {
+      max-width: 100%;
+    }
+    .url {
+      min-width: 150px;
+    }
   }
 </style>

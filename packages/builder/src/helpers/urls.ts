@@ -1,3 +1,8 @@
+import type { ScreenUsage } from "@supertoolmake/types"
+
+export const buildScreenDesignUrl = ({ workspaceAppId, _id }: ScreenUsage) =>
+  `/builder/workspace/design/${workspaceAppId}/${_id}`
+
 function buildUrl({ paths, route, fullUrl }: { paths: string[]; route: string; fullUrl: boolean }) {
   const { host, protocol } = window.location
 

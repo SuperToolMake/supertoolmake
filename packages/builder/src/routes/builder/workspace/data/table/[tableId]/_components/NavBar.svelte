@@ -68,7 +68,7 @@ $: tableName = table?._id === TableNames.USERS ? "App users" : table?.name || ""
 const tableUrl = derived(url, ($url) => (tableId) => $url(`../[tableId]`, { tableId }))
 </script>
 
-<div class="nav">
+<div class="table-nav">
   {#if !isUsersTable}
     <a
       href={`/builder/workspace/data/datasource/${datasource?._id}`}
@@ -116,7 +116,7 @@ const tableUrl = derived(url, ($url) => (tableId) => $url(`../[tableId]`, { tabl
 
 <style>
   /* Main containers */
-  .nav {
+  .table-nav {
     height: 50px;
     border-bottom: var(--border-light);
     display: flex;
@@ -148,12 +148,15 @@ const tableUrl = derived(url, ($url) => (tableId) => $url(`../[tableId]`, { tabl
   }
   .nav-item.active,
   .nav-item:hover {
-    background: var(--spectrum-global-color-gray-200);
+    background: var(--nav-selected-background, var(--spectrum-global-color-gray-200));
     cursor: default;
-    border: 0.5px solid var(--spectrum-global-color-gray-300);
+    border: 0.5px solid var(--nav-selected-border, var(--spectrum-global-color-gray-300));
     border-radius: 8px;
     color: var(--spectrum-global-color-gray-900);
     font-weight: 500;
+  }
+  .nav-item:not(.active):hover {
+    background: var(--nav-hover-background, var(--spectrum-global-color-gray-200));
   }
   .nav-item:not(.active) :global(.icon) {
     display: none;
@@ -165,7 +168,7 @@ const tableUrl = derived(url, ($url) => (tableId) => $url(`../[tableId]`, { tabl
     overflow: hidden;
   }
 
-  .nav .user-icon :global(i) {
+  .table-nav .user-icon :global(i) {
     font-size: 24px;
   }
 </style>

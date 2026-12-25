@@ -6,7 +6,7 @@ import { keyUtils } from "@/helpers/keyUtils"
 export let title: string
 export let placeholder: string = ""
 export let value: string | undefined = undefined
-export let onAdd: (_e: Event) => void
+export let onAdd: ((_e: Event) => void) | undefined = undefined
 export let search: boolean = false
 export let searchable = true
 export let showAddIcon = true
@@ -34,7 +34,7 @@ const handleAddButton = (e: Event) => {
   if (search) {
     closeSearch()
   } else {
-    onAdd(e)
+    onAdd?.(e)
   }
 }
 </script>
@@ -78,7 +78,9 @@ const handleAddButton = (e: Event) => {
     </div>
   {/if}
 
-  {#if showAddIcon}
+  {#if $$slots.add && !search}
+    <slot name="add" />
+  {:else if showAddIcon}
     <div
       on:click={handleAddButton}
       on:keydown={e => keyUtils.handleEnter(() => handleAddButton(e))}

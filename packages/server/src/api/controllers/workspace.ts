@@ -45,7 +45,7 @@ import type { File, Files } from "formidable"
 import { USERS_TABLE_SCHEMA } from "../../constants"
 import { defaultAppNavigator } from "../../constants/definitions"
 import { BASE_LAYOUT_PROP_IDS } from "../../constants/layouts"
-import { createOnboardingWelcomeScreen } from "../../constants/screens"
+import { createOnboardingNavigation, createOnboardingWelcomeScreen } from "../../constants/screens"
 import {
   DocumentType,
   generateUserMetadataID,
@@ -212,12 +212,9 @@ async function addCreatorToUsersTable(ctx: UserCtx) {
 
 async function createOnboardingDefaultWorkspaceApp(name: string): Promise<string> {
   const workspaceApp = await sdk.workspaceApps.create({
-    name: name,
+    name,
     url: "/welcome",
-    navigation: {
-      ...defaultAppNavigator(name),
-      links: [],
-    },
+    navigation: createOnboardingNavigation(),
     disabled: false,
     isDefault: true,
   })

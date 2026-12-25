@@ -11,6 +11,7 @@ export let iconColour: string | undefined = undefined
 export let iconHidden: boolean = false
 export let iconAlign: "center" | "start" = "center"
 export let disabled: boolean | undefined = undefined
+export let checked: boolean | undefined = undefined
 export let noClose: boolean = false
 export let keyBind: string | undefined = undefined
 
@@ -35,12 +36,15 @@ $: keys = getKeys(keyBind)
 </script>
 
 <!-- svelte-ignore a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (both possible menu item roles are interactive) -->
 <li
   on:click={disabled ? null : onClick}
   on:auxclick
   class="spectrum-Menu-item"
   class:is-disabled={disabled}
-  role="menuitem"
+  role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+  aria-checked={checked}
+  aria-disabled={disabled}
   tabindex="0"
 >
   {#if icon}

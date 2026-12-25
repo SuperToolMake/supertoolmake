@@ -38,7 +38,7 @@ export interface Query extends Document {
   datasourceId: string
   name: string
   parameters: QueryParameter[]
-  fields: RestQueryFields & SQLQueryFields
+  fields: RestQueryFields & SQLQueryFields & { extra?: Record<string, string> }
   transformer: string | null
   schema: Record<string, QuerySchema | string>
   nestedSchemaFields?: Record<string, Record<string, QuerySchema | string>>
@@ -81,6 +81,7 @@ export interface RestQueryFields {
   rawPath?: string
   queryString?: string
   headers?: { [key: string]: any }
+  workspaceHeaders?: string[]
   disabledHeaders?: { [key: string]: any }
   requestBody?: any
   bodyType?: BodyType

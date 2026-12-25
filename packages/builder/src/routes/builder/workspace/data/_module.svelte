@@ -1,6 +1,6 @@
 <script>
 import { Layout } from "@supertoolmake/bbui"
-import { goto, isActive } from "@roxi/routify"
+import { isActive } from "@roxi/routify"
 import { onDestroy, onMount, setContext } from "svelte"
 import DatasourceNavigator from "@/components/backend/DatasourceNavigator/DatasourceNavigator.svelte"
 import NavHeader from "@/components/common/NavHeader.svelte"
@@ -9,8 +9,8 @@ import TopBar from "@/components/common/TopBar.svelte"
 import Panel from "@/components/design/Panel.svelte"
 import { builderStore } from "@/stores/builder"
 import { helpers } from "@supertoolmake/shared-core"
+import AddDataMenu from "../_components/AddDataMenu.svelte"
 
-$goto
 let searchValue
 const MIN_PANEL_WIDTH = 260
 let maxWidth = Math.max(window.innerWidth / 3, MIN_PANEL_WIDTH)
@@ -84,8 +84,9 @@ onDestroy(() => {
               title="Sources"
               placeholder="Search for sources"
               bind:value={searchValue}
-              onAdd={() => $goto("./new")}
-            />
+            >
+              <AddDataMenu slot="add" section="data" />
+            </NavHeader>
           </span>
           <Layout paddingX="L" paddingY="none" gap="S">
             <DatasourceNavigator
@@ -124,6 +125,9 @@ onDestroy(() => {
     justify-content: flex-start;
     align-items: stretch;
     height: 0;
+  }
+  .data:has(:global(.query-workspace.expanded)) .panel-container {
+    display: none;
   }
   .panel-container {
     display: flex;

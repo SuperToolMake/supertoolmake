@@ -14,14 +14,13 @@ import {
   Select,
 } from "@supertoolmake/bbui"
 import ChangePasswordModal from "@supertoolmake/frontend-core/src/components/ChangePasswordModal.svelte"
-import { ThemeOptions } from "@supertoolmake/shared-core"
 import type { UpdateSelfRequest } from "@supertoolmake/types"
 import { onMount } from "svelte"
 import { writable } from "svelte/store"
 import { API } from "@/api"
 import { admin } from "@/stores/portal/admin"
 import { auth } from "@/stores/portal/auth"
-import { themeStore } from "@/stores/portal/theme"
+import { builderThemeOptions, themeStore } from "@/stores/portal/theme"
 
 const values = writable<UpdateSelfRequest>({})
 let updating = false
@@ -123,7 +122,7 @@ onMount(async () => {
     <Body size="S">Update the portal theme</Body>
     <div class="form">
       <Select
-        options={ThemeOptions}
+        options={builderThemeOptions}
         bind:value={$themeStore.theme}
         getOptionLabel={x => x.name}
         getOptionValue={x => x.id}

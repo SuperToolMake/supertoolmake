@@ -11,15 +11,6 @@ import TemplateBindings from "./_components/TemplateBindings.svelte"
 
 const routing: Readable<Routing> = getContext("routing")
 
-// QueryEditor component interface based on exposed methods
-interface QueryEditor {
-  set: (newValue: string, opts?: string) => Promise<void>
-  update: (_: string) => void
-  resize: () => void
-  focus: () => void
-  insertAtCursor: (_: string) => void
-}
-
 // Tab select event interface
 interface TabSelectEvent {
   detail: string
@@ -30,14 +21,7 @@ function handleBindingTabSelect(event: TabSelectEvent): void {
   selectedBindingTab = event.detail
 }
 
-// Editor change event interface
-interface EditorChangeEvent {
-  detail: {
-    value: string
-  }
-}
-
-let htmlEditor: QueryEditor | null = null
+let htmlEditor: Editor | null = null
 let mounted: boolean = false
 let selectedBindingTab: string = ""
 
@@ -95,9 +79,9 @@ async function fixMountBug(event: TabSelectEvent): Promise<void> {
   }
 }
 
-function handleEditorChange(event: EditorChangeEvent): void {
+function handleEditorChange(value: string): void {
   if (selectedTemplate) {
-    selectedTemplate.contents = event.detail.value
+    selectedTemplate.contents = value
   }
 }
 
@@ -149,7 +133,7 @@ onMount(() => {
               editorHeight={640}
               bind:this={htmlEditor}
               mode="handlebars"
-              on:change={handleEditorChange}
+              onChange={handleEditorChange}
               value={selectedTemplate?.contents}
             />
           </div>

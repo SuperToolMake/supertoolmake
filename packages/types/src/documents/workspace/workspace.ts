@@ -47,6 +47,9 @@ export interface AppNavigation {
   sticky?: boolean
   hideLogo?: boolean
   logoUrl?: string
+  logoHeight?: number
+  logoLinkUrl?: string
+  openLogoLinkInNewTab?: boolean
   hideTitle?: boolean
   navBackground?: string
   navTextColor?: string

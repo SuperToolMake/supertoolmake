@@ -17,6 +17,7 @@ export const DropdownPosition = {
     acceptCompletion,
     completionStatus,
     type Completion,
+    type CompletionSource,
   } from "@codemirror/autocomplete"
   import {
     lineNumbers,
@@ -38,8 +39,10 @@ export const DropdownPosition = {
     foldKeymap,
     foldGutter,
     syntaxHighlighting,
+    defaultHighlightStyle,
   } from "@codemirror/language"
-  import { oneDark, oneDarkHighlightStyle } from "@codemirror/theme-one-dark"
+  import { oneDark, oneDarkHighlightStyle, oneDarkTheme } from "@codemirror/theme-one-dark"
+  import { classHighlighter } from "@lezer/highlight"
   import {
     defaultKeymap,
     historyKeymap,
@@ -52,6 +55,7 @@ export const DropdownPosition = {
   import type { Extension } from "@codemirror/state"
   import { javascript } from "@codemirror/lang-javascript"
   import { json } from "@codemirror/lang-json"
+  import { StandardSQL, type SQLDialect } from "@codemirror/lang-sql"
   import { html } from "@codemirror/lang-html"
   import { EditorModes } from "./"
   import { themeStore } from "@/stores/portal"
@@ -62,7 +66,7 @@ export const DropdownPosition = {
     type InsertAtPositionFn,
   } from "@supertoolmake/types"
   import { tooltips } from "@codemirror/view"
-  import type { BindingCompletion, CodeValidator } from "@/types"
+  import type { CodeValidator } from "@/types"
   import { validateHbsTemplate } from "./validator/hbs"
   import { validateJsTemplate } from "./validator/js"
   import { hbsTagPlugin, stripHbsDelimiters } from "./hbsTags"
@@ -70,7 +74,9 @@ export const DropdownPosition = {
   import { isInsideStringLiteral } from "./stringContext"
 
   export let label: string | undefined = undefined
-  export let completions: BindingCompletion[] = []
+  export let completions: CompletionSource[] = []
+  export let renderCompletionIcon: ((completion: Completion) => HTMLElement | null) | undefined = undefined
+  export let sqlDialect: SQLDialect = StandardSQL
   export let validations: CodeValidator | null = null
   export let mode: EditorMode = EditorModes.Handlebars
   export let value: string | null = ""
@@ -86,6 +92,7 @@ export const DropdownPosition = {
   export let bindingIcons: Record<string, string | undefined> = {}
   export let aiEnabled = true
   export let lineWrapping = true
+  export let highlightJsonBindings = false
   export let renderBindingsAsTags = false
   export let renderMarkdownDecorations = false
   export let getCaretPosition: CaretPositionFn = () => ({
@@ -101,7 +108,6 @@ export const DropdownPosition = {
   let editorEle: HTMLDivElement
   let mounted = false
   let isEditorInitialised = false
-  let queuedRefresh = false
   let validBindingSet = new Set<string>()
 
   // Theming!
@@ -109,33 +115,11 @@ export const DropdownPosition = {
   let isDark = !currentTheme.includes("light")
   let themeConfig = new Compartment()
 
-  /**
-   * Will refresh the editor contents only after
-   * it has been fully initialised
-   */
-  const refresh = (
-    value: string | null,
-    initialised?: boolean,
-    mounted?: boolean
-  ) => {
-    if (!initialised || !mounted) {
-      queuedRefresh = true
-      return
-    }
-    if (
-      editor &&
-      value &&
-      (editor.state.doc.toString() !== value || queuedRefresh)
-    ) {
-      editor.dispatch({
-        changes: {
-          from: 0,
-          to: editor.state.doc.length,
-          insert: String(value),
-        },
-      })
-      queuedRefresh = false
-    }
+  export const focus = () => editor.focus()
+
+  export const insertAtCursor = (text: string) => {
+    editor.dispatch(editor.state.replaceSelection(text))
+    editor.focus()
   }
 
 const exposeEditorApi = () => {
@@ -208,6 +192,14 @@ const buildKeymap = () => {
     ]
   }
 
+  const editorTheme = () => {
+    if (mode.name === "sql") {
+      return isDark ? oneDarkTheme : syntaxHighlighting(defaultHighlightStyle)
+    }
+    if (!isDark) return []
+    return highlightJsonBindings ? oneDarkTheme : oneDark
+  }
+
 const buildBaseExtensions = () => {
     return [
       drawSelection(),
@@ -217,21 +209,18 @@ const buildBaseExtensions = () => {
       syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }),
       highlightSpecialChars(),
       ...(lineWrapping ? [EditorView.lineWrapping] : []),
-      themeConfig.of([...(isDark ? [oneDark] : [])]),
+      themeConfig.of(editorTheme()),
     ]
   }
 
-const hasStringIcon = (
-    completion: Completion
-  ): completion is Completion & { icon: string } => {
-    if (!("icon" in completion)) {
-      return false
+  const defaultCompletionIcon = (completion: Completion) => {
+    if (!("icon" in completion) || typeof completion.icon !== "string" || !completion.icon) {
+      return null
     }
-    return typeof (completion as { icon?: unknown }).icon === "string"
-  }
-
-const getCompletionIcon = (completion: Completion) => {
-    return hasStringIcon(completion) ? completion.icon : undefined
+    const img = document.createElement("img")
+    img.src = completion.icon
+    img.className = "completion-icon"
+    return img
   }
 
 // None of this is reactive, but it never has been, so we just assume most
@@ -246,25 +235,13 @@ const getCompletionIcon = (completion: Completion) => {
           override: [...completions],
           closeOnBlur: true,
           icons: false,
-          addToOptions: [
-            {
-              render: completion => {
-                const icon = getCompletionIcon(completion)
-                if (icon) {
-                  const img = document.createElement("img")
-                  img.src = icon
-                  img.className = "completion-icon"
-                  return img
-                }
-                return null
-              },
-              position: 20,
-            },
-          ],
-          optionClass: completion =>
-            "simple" in completion && completion.simple
+          addToOptions: [{ render: renderCompletionIcon ?? defaultCompletionIcon, position: 20 }],
+          optionClass: completion => {
+            if (mode.name === "sql") return "sql-option"
+            return "simple" in completion && completion.simple
               ? "autocomplete-option-simple"
-              : "autocomplete-option",
+              : "autocomplete-option"
+          },
         })
       )
       complete.push(
@@ -312,12 +289,14 @@ const getCompletionIcon = (completion: Completion) => {
       )
     }
 
-    // JS only plugins
-    if (mode.name === "javascript") {
+    if (mode.name === "sql") {
+      complete.push(sqlDialect.extension, hbsMatchDecoPlugin, syntaxHighlighting(classHighlighter))
+    } else if (mode.name === "javascript") {
       complete.push(snippetMatchDecoPlugin)
       complete.push(javascript())
     } else if (mode.name === "json") {
       complete.push(json())
+      if (highlightJsonBindings) complete.push(hbsMatchDecoPlugin, syntaxHighlighting(classHighlighter))
     }
     // HTML only plugins
     else if (mode.name === "html") {
@@ -355,6 +334,7 @@ const getCompletionIcon = (completion: Completion) => {
           },
         }),
         EditorView.updateListener.of(v => {
+          if (!v.docChanged) return
           const docStr = v.state.doc?.toString()
           if (docStr === value) {
             return
@@ -396,7 +376,7 @@ const initEditor = () => {
     const baseExtensions = buildBaseExtensions()
 
     editor = new EditorView({
-      doc: String(value),
+      doc: value ?? "",
       extensions: buildExtensions([
         ...baseExtensions,
         dropdown == DropdownPosition.Absolute
@@ -430,13 +410,16 @@ $: {
 
       // Issue theme compartment update
       editor.dispatch({
-        effects: themeConfig.reconfigure([...(isDark ? [oneDark] : [])]),
+        effects: themeConfig.reconfigure(editorTheme()),
       })
     }
   }
 
-  // Wait to try and gracefully replace
-  $: refresh(value, isEditorInitialised, mounted)
+  $: if (editor && value != null && editor.state.doc.toString() !== value) {
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: value },
+    })
+  }
   $: {
     validBindingSet.clear()
     for (const binding of bindings || []) {

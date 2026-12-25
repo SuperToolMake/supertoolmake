@@ -8,6 +8,10 @@ interface JSONEditorMode {
   name: "json"
 }
 
+interface SQLEditorMode {
+  name: "sql"
+}
+
 interface HBSEditorMode {
   name: "handlebars"
   base: "text/html"
@@ -28,6 +32,7 @@ export type EditorMode =
   | HTMLEditorMode
   | PureHTMLEditorMode
   | JSONEditorMode
+  | SQLEditorMode
 
 type EditorModeMapBase =
   | (JSEditorMode & { key: "JS" })
@@ -35,6 +40,7 @@ type EditorModeMapBase =
   | (HTMLEditorMode & { key: "Text" })
   | (PureHTMLEditorMode & { key: "HTML" })
   | (JSONEditorMode & { key: "JSON" })
+  | (SQLEditorMode & { key: "SQL" })
 
 export type EditorModesMap = {
   [M in EditorModeMapBase as M["key"]]: Omit<M, "key">

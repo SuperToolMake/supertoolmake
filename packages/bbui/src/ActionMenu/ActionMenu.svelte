@@ -11,6 +11,7 @@ export let openOnHover: boolean = false
 export let animate: boolean | undefined = true
 export let offset: number | undefined = undefined
 export let widthMode: PopoverWidthMode = "no-anchor"
+export let minWidth: number | undefined = undefined
 export let roundedPopover: boolean = false
 
 const actionMenuContext = getContext("actionMenu")
@@ -77,6 +78,7 @@ setContext("actionMenu", { show, hide, hideAll })
   {animate}
   {offset}
   {widthMode}
+  {minWidth}
   resizable={false}
   borderRadius={roundedPopover ? "12px" : undefined}
   on:open

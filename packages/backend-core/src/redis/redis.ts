@@ -83,6 +83,19 @@ function isCluster(client: Redis | Cluster): client is Cluster {
   return client.isCluster
 }
 
+interface Reservation {
+  key: string
+  id: string
+}
+
+interface TimedReservation extends Reservation {
+  ttlSeconds: number
+}
+
+interface SlotRequest extends TimedReservation {
+  limit: number
+}
+
 class RedisWrapper {
   db: string
   client: Redis | Cluster
@@ -237,6 +250,32 @@ class RedisWrapper {
       throw new Error(`Redis ${key} does not contain a number`)
     }
     return result
+  }
+
+  async reserveSlot({ key, id, limit, ttlSeconds }: SlotRequest) {
+    // The limit check, reservation and initial expiry must be atomic across workers.
+    const script = `
+      local count = redis.call("SCARD", KEYS[1])
+      if count >= tonumber(ARGV[2]) then
+        return 0
+      end
+      redis.call("SADD", KEYS[1], ARGV[1])
+      if count == 0 then
+        redis.call("EXPIRE", KEYS[1], ARGV[3])
+      end
+      return 1
+    `
+    return (await this.client.eval(script, 1, this.prefixed(key), id, limit, ttlSeconds)) === 1
+  }
+
+  async releaseSlot({ key, id }: Reservation) {
+    await this.client.srem(this.prefixed(key), id)
+  }
+
+  async retainSlot({ key, id, ttlSeconds }: TimedReservation) {
+    const name = this.prefixed(key)
+    // If the previous window expired during verification, count this failure in the new one.
+    await this.client.multi().sadd(name, id).expire(name, ttlSeconds).exec()
   }
 
   async deleteIfValue(key: string, value: any) {

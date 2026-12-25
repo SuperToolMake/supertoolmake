@@ -103,7 +103,7 @@ const isTimeStamp = Boolean(timeStamp) || meta?.timeOnly
     editorHeight="250"
     editorWidth="320"
     mode="json"
-    on:change={({ detail }) => (value = detail.value)}
+    onChange={next => (value = next)}
     value={stringVal}
     {error}
   />

@@ -277,7 +277,11 @@ $: {
                         </div>
 
                         {#if !$builderStore.inBuilder}
-                          <FreeFooter />
+                          <FreeFooter
+                            background={$screenStore.activeScreen?.screenGradient
+                              ? undefined
+                              : $screenStore.activeScreen?.screenBackground}
+                          />
                         {/if}
                       </div>
 

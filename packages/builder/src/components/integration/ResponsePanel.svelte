@@ -1,7 +1,6 @@
 <script lang="ts">
 import { Body, Label, Layout, Select, Tab, Tabs } from "@supertoolmake/bbui"
 import type { Datasource, PreviewQueryResponse, QuerySchema } from "@supertoolmake/types"
-import { createEventDispatcher } from "svelte"
 import { SchemaTypeOptionsExpanded } from "@/constants/backend"
 import { EditorModes } from "../common/CodeEditor"
 import CodeEditor from "../common/CodeEditor/CodeEditor.svelte"
@@ -14,8 +13,9 @@ export let schema: Record<string, QuerySchema | string> | undefined = undefined
 export let datasource: Datasource | undefined
 export let dynamicVariables: Record<string, string>
 export let fullscreen = false
-
-const dispatch = createEventDispatcher()
+export let onChange:
+  | ((change: { schema: typeof schema } | { dynamicVariables: typeof dynamicVariables }) => void)
+  | undefined = undefined
 
 let varBinding: string
 let addVariableModal: DynamicVariableModal
@@ -28,19 +28,14 @@ const handleTabChange = (e: CustomEvent<string>) => {
 
 const compareResponseType = (option: any, value: any) => option.type === value?.type
 
-const handleSchemaChange = (e: CustomEvent<Array<{ name: string; value: any }>>) => {
-  schema = keyValueArrayToRecord(e.detail)
-  dispatch("change", { schema })
+const handleSchemaChange = (entries: { name: string; value: unknown }[]) => {
+  schema = keyValueArrayToRecord(entries)
+  onChange?.({ schema })
 }
 
-const handleDynamicVariableChange = (e: CustomEvent<Record<string, any>>) => {
-  dynamicVariables = e.detail
-  dispatch("change", { dynamicVariables })
-}
-
-const handleDynamicVariablesUpdate = (e: CustomEvent<Array<{ name: string; value: any }>>) => {
-  dynamicVariables = keyValueArrayToRecord(e.detail)
-  dispatch("change", { dynamicVariables })
+const handleDynamicVariableChange = (variables: Record<string, string>) => {
+  dynamicVariables = variables
+  onChange?.({ dynamicVariables })
 }
 
 $: tabOptions = (() => {
@@ -98,7 +93,7 @@ const responseHeadersMenuItems = [
   {dynamicVariables}
   binding={varBinding}
   bind:this={addVariableModal}
-  on:change={handleDynamicVariableChange}
+  onChange={handleDynamicVariableChange}
 />
 
 <Layout noPadding gap="S" alignContent="start">
@@ -172,7 +167,7 @@ const responseHeadersMenuItems = [
             showMenu={responseSuccess}
             readOnly={!responseSuccess}
             compare={compareResponseType}
-            on:change={handleSchemaChange}
+            onChange={handleSchemaChange}
           />
         </Tab>
       {/if}
@@ -192,7 +187,7 @@ const responseHeadersMenuItems = [
               valueHeading={`Value`}
               valuePlaceholder={`{{ value }}`}
               readOnly={!responseSuccess}
-              on:change={handleDynamicVariablesUpdate}
+              onChange={entries => handleDynamicVariableChange(keyValueArrayToRecord(entries))}
             />
           </Layout>
         </Tab>

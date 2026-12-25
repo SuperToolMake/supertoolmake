@@ -1,0 +1,73 @@
+/* Larus is the builder's light palette. App canvases use their own theme. */
+html.spectrum--light {
+  --spectrum-global-color-gray-50: #fff;
+  --spectrum-global-color-gray-75: #f7f9fb;
+  --spectrum-global-color-gray-100: #e7ecf2;
+  --spectrum-global-color-gray-200: #dce3ea;
+  --spectrum-global-color-gray-300: #cbd4de;
+  --spectrum-global-color-gray-400: #adbaca;
+  --spectrum-global-color-gray-500: #8998a9;
+  --spectrum-global-color-gray-600: #657386;
+  --spectrum-global-color-gray-700: #4c5c6d;
+  --spectrum-global-color-gray-800: #2d3947;
+  --spectrum-global-color-gray-900: #171e28;
+
+  --spectrum-alias-focus-color: var(--spectrum-global-color-gray-700);
+  --spectrum-alias-border-color-selected: var(--spectrum-global-color-gray-700);
+  --drop-shadow: rgb(26 42 62 / 10%);
+
+  --larus-blue: #52748f;
+  --larus-green: #176344;
+  --spectrum-tooltip-info-background-color: var(--larus-blue);
+  --live-app-icon-color: var(--spectrum-global-color-gray-900);
+  --query-keyword: #b43569;
+  --query-binding: #23577d;
+}
+
+html.spectrum--light .spectrum-Button--cta {
+  --spectrum-semantic-cta-color-background-default: #f6cc60;
+  --spectrum-semantic-cta-color-background-hover: #efbd45;
+  --spectrum-semantic-cta-color-background-down: #e2ac32;
+  --spectrum-button-cta-m-text-color: var(--spectrum-global-color-gray-900);
+  --spectrum-button-cta-m-text-color-hover: var(--spectrum-button-cta-m-text-color);
+  --spectrum-button-cta-m-text-color-key-focus: var(--spectrum-button-cta-m-text-color);
+  --spectrum-button-cta-m-text-color-down: var(--spectrum-button-cta-m-text-color);
+}
+
+html.spectrum--light .spectrum-Button--cta:focus-visible {
+  outline: 2px solid var(--spectrum-alias-focus-color);
+  outline-offset: 2px;
+}
+
+html.spectrum--light .spectrum-Switch--emphasized
+  .spectrum-Switch-input:enabled:checked + .spectrum-Switch-switch {
+  --spectrum-global-color-blue-500: var(--larus-blue);
+  --spectrum-global-color-blue-600: #45647e;
+  --spectrum-global-color-blue-700: #39556d;
+  --spectrum-switch-m-handle-background-color: #fff;
+}
+
+html.spectrum--light .hierarchy-items-container .nav-item,
+html.spectrum--light .table-nav .nav-item {
+  --nav-selected-background: var(--spectrum-global-color-gray-100);
+  --nav-selected-border: var(--spectrum-global-color-gray-200);
+  --nav-hover-background: #f1f4f8;
+}
+
+html.spectrum--light .query-workspace {
+  background-color: #eef2f6;
+}
+
+html.spectrum--light .query-workspace .tok-string {
+  color: #14675b;
+}
+
+html.spectrum--light .query-workspace :is(.tok-number, .tok-bool, .tok-keyword) {
+  color: #79428d;
+}
+
+html.spectrum--light .query-workspace .cm-gutters {
+  color: var(--grey-6) !important;
+  background: var(--spectrum-global-color-gray-75);
+  border-color: var(--grey-2);
+}

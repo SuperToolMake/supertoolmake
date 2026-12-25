@@ -36,9 +36,9 @@ class QueryRunner {
   parameters: any
   pagination: any
   transformer: string | null
-  cachedVariables: any[]
+  cachedVariables: QueryVariable[]
   ctx?: QueryEventCtx
-  queryResponse: any
+  private readonly queryResponses = new Map<string, Promise<QueryResponse>>()
   nullDefaultSupport: boolean
   noRecursiveQuery: boolean
   hasRerun: boolean
@@ -60,10 +60,6 @@ class QueryRunner {
     this.cachedVariables = []
     // Additional context items for enrichment
     this.ctx = input.ctx
-    // allows the response from a query to be stored throughout this
-    // execution so that if it needs to be re-used for another variable
-    // it can be
-    this.queryResponse = {}
     this.hasRerun = false
     this.hasRefreshedOAuth = false
     this.hasDynamicVariables = false
@@ -237,9 +233,7 @@ class QueryRunner {
   async runAnotherQuery(queryId: string, currentParameters: Record<string, any>) {
     const db = context.getWorkspaceDB()
     const query = await db.get<Query>(queryId)
-    const datasource = await sdk.datasources.get(query.datasourceId, {
-      enriched: true,
-    })
+    const { datasource } = await sdk.workspaceApis.getQueryDatasource(query)
     // enrich parameters with dynamic queries defaults
     const defaultParams = query.parameters || []
     for (const param of defaultParams) {
@@ -294,22 +288,20 @@ class QueryRunner {
     return resp
   }
 
-  async getDynamicVariable(variable: QueryVariable) {
-    const { parameters } = this
-    const queryId = variable.queryId,
-      name = variable.name
-    let value = await threadUtils.getCachedVariable(queryId, name)
-    if (!value) {
-      value = this.queryResponse[queryId]
-        ? this.queryResponse[queryId]
-        : await this.runAnotherQuery(queryId, parameters)
-      // store incase this query is to be called again
-      this.queryResponse[queryId] = value
-      await threadUtils.storeDynamicVariable(queryId, name, value)
-    } else {
+  async getDynamicVariable({ queryId, name }: QueryVariable) {
+    const cached = await threadUtils.getCachedVariable(queryId, name)
+    if (cached) {
       this.cachedVariables.push({ queryId, name })
+      return cached
     }
-    return value
+    let pending = this.queryResponses.get(queryId)
+    if (!pending) {
+      pending = this.runAnotherQuery(queryId, this.parameters)
+      this.queryResponses.set(queryId, pending)
+    }
+    const response = await pending
+    await threadUtils.storeDynamicVariable(queryId, name, response)
+    return response
   }
 
   async addDatasourceVariables() {

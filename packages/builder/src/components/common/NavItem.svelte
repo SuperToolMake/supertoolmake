@@ -107,7 +107,7 @@ $: style = getStyle(indentLevel)
 
     <slot name="icon" />
     {#if iconText}
-      <div class="iconText" style={iconColor ? `color: ${iconColor};` : ""}>
+      <div class="iconText" style:--icon-color={iconColor || "currentColor"}>
         {iconText}
       </div>
     {:else if icon}
@@ -185,10 +185,10 @@ $: style = getStyle(indentLevel)
     border-radius: 0px !important;
   }
   .nav-item.selected {
-    background-color: var(--spectrum-global-color-gray-200) !important;
+    background-color: var(--nav-selected-background, var(--spectrum-global-color-gray-200)) !important;
     --avatars-background: var(--spectrum-global-color-gray-300);
     color: var(--spectrum-global-color-gray-900);
-    border: 0.5px solid var(--spectrum-global-color-gray-300);
+    border: 0.5px solid var(--nav-selected-border, var(--spectrum-global-color-gray-300));
     border-radius: 8px;
   }
   :is(.nav-item.selected):has(+ :is(ul)) {
@@ -208,10 +208,11 @@ $: style = getStyle(indentLevel)
   }
   .nav-item:not(.nonSelectable):hover,
   .hovering {
-    background-color: var(--spectrum-global-color-gray-200);
+    background-color: var(--nav-hover-background, var(--spectrum-global-color-gray-200));
     --avatars-background: var(--spectrum-global-color-gray-300);
     border-radius: 8px;
   }
+  .nav-item:focus-within .actions,
   .nav-item:hover .actions,
   .hovering .actions,
   .nav-item.withActions.actionsOpen .actions,
@@ -287,7 +288,11 @@ $: style = getStyle(indentLevel)
   .icon.arrow.opened {
     transform: rotate(90deg);
   }
+  :global(.spectrum--light) .iconText {
+    color: color-mix(in srgb, var(--icon-color) 54%, black);
+  }
   .iconText {
+    color: var(--icon-color);
     display: inline-flex;
     font-size: var(--spectrum-global-dimension-font-size-50);
     font-weight: 600;

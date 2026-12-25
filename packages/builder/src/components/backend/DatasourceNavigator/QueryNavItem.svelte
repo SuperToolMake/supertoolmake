@@ -8,30 +8,21 @@ import { IntegrationTypes } from "@/constants/backend"
 import { customQueryIconColor, customQueryIconText, customQueryText } from "@/helpers/data/utils"
 import FavouriteResourceButton from "@/routes/builder/_components/FavouriteResourceButton.svelte"
 import { contextMenuStore, queries, workspaceFavouriteStore } from "@/stores/builder"
-import EditQueryModal from "./EditQueryModal.svelte"
 
 $gotoStore
 $isActive
 
 export let datasource
 export let query
+export let indentLevel = 1
 
 const favourites = workspaceFavouriteStore.lookup
 
 let confirmDeleteModal
-let editQueryModal
 let icon
 
 const getContextMenuItems = () => {
   return [
-    {
-      icon: "pencil",
-      name: "Edit",
-      keyBind: null,
-      visible: isRestDatasource,
-      disabled: false,
-      callback: editQueryModal.show,
-    },
     {
       icon: "trash",
       name: "Delete",
@@ -89,7 +80,8 @@ $: goto = $gotoStore
 
 <NavItem
   on:contextmenu={openContextMenu}
-  indentLevel={1}
+  {indentLevel}
+  showTooltip
   {icon}
   iconText={iconVerb}
   {iconColor}
@@ -111,7 +103,6 @@ $: goto = $gotoStore
 </NavItem>
 
 <DeleteDataConfirmModal source={query} bind:this={confirmDeleteModal} />
-<EditQueryModal {query} bind:this={editQueryModal} />
 
 <style>
   .buttons {

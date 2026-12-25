@@ -1,14 +1,12 @@
 <script>
 import { Body, Input, Modal, ModalContent } from "@supertoolmake/bbui"
-import { createEventDispatcher } from "svelte"
 
-const dispatch = createEventDispatcher()
-
+export let onChange
 export let dynamicVariables
 export let datasource
 export let binding
 
-let name, modal, valid, allVariableNames
+let name, modal
 
 export const show = () => {
   modal.show()
@@ -17,24 +15,18 @@ export const hide = () => {
   modal.hide()
 }
 
-function checkValid(_vars, name) {
-  if (!name) {
-    return false
-  }
-  return !allVariableNames.find((varName) => varName.toLowerCase() === name.toLowerCase())
-}
-
-async function saveVariable() {
-  const copiedName = name,
-    copiedBinding = binding
+const saveVariable = () => {
+  onChange({ ...dynamicVariables, [name]: binding })
   name = null
   binding = null
-  dynamicVariables[copiedName] = copiedBinding
-  dispatch("change", dynamicVariables)
 }
 
-$: valid = checkValid(dynamicVariables, name)
-$: allVariableNames = (datasource?.config?.dynamicVariables || []).map((variable) => variable.name)
+$: allVariableNames = [
+  ...(datasource?.config?.dynamicVariables || []).map((variable) => variable.name),
+  ...Object.keys(dynamicVariables || {}),
+]
+$: valid =
+  name && !allVariableNames.some((variable) => variable.toLowerCase() === name.toLowerCase())
 $: error = name && !valid ? "Variable name is already in use." : null
 </script>
 

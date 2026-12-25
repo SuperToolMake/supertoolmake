@@ -1,294 +1,455 @@
-import type { Component, Screen } from "@supertoolmake/types"
+import { utils } from "@supertoolmake/backend-core"
+import type { AppNavigation, Component, Screen } from "@supertoolmake/types"
 
 export const ONBOARDING_WELCOME_SCREEN_NAME = "onboarding-welcome-screen"
 
-const componentStyles = (normal: Record<string, string> = {}) => ({
-  normal,
-  hover: {},
-  active: {},
-  selected: {},
+const docs = "https://supertoolmake.com/docs/"
+const background = "#0B111B"
+const white = "#F5F8FF"
+const secondary = "#B7C6D9"
+const cyan = "#74E9FF"
+const blue = "#83BFFF"
+const mint = "#87F7C1"
+
+export const createOnboardingNavigation = (): AppNavigation => ({
+  navigation: "Top",
+  title: "SuperToolMake",
+  navWidth: "Medium",
+  navBackground: background,
+  navTextColor: white,
+  logoHeight: 28,
+  logoLinkUrl: docs,
+  openLogoLinkInNewTab: true,
+  links: [],
 })
 
-const container = (
-  id: string,
-  children: Component[],
-  normal: Record<string, string> = {},
-  options: Record<string, unknown> = {}
-): Component => ({
-  _id: id,
-  _component: "@budibase/standard-components/container",
-  _instanceName: id,
-  _styles: componentStyles(normal),
-  _children: children,
-  layout: "flex",
-  direction: "column",
-  hAlign: "stretch",
-  vAlign: "top",
-  ...options,
+const padding = ({
+  vertical,
+  horizontal = vertical,
+}: {
+  vertical: number
+  horizontal?: number
+}) => ({
+  "padding-top": `${vertical}px`,
+  "padding-bottom": `${vertical}px`,
+  "padding-left": `${horizontal}px`,
+  "padding-right": `${horizontal}px`,
 })
 
-const text = (
-  id: string,
-  value: string,
-  size: string,
-  color?: string,
-  custom?: string
-): Component => ({
-  _id: id,
-  _component: "@budibase/standard-components/textv2",
-  _instanceName: id,
-  _styles: custom ? { ...componentStyles(), custom } : componentStyles(),
-  size,
-  ...(color ? { color } : {}),
-  text: value,
+const border = ({ color, radius = "0.5rem" }: { color: string; radius?: string }) => ({
+  "border-radius": radius,
+  "border-color": color,
+  "border-style": "solid",
+  "border-width": "1px",
 })
 
-const icon = (id: string, name: string, color: string, size = 28): Component => ({
-  _id: id,
-  _component: "@budibase/standard-components/iconphosphor",
-  _instanceName: id,
-  _styles: componentStyles(),
-  icon: name,
-  size,
-  color,
-  weight: "duotone",
+interface ComponentOptions {
+  kind: "container" | "textv2" | "iconphosphor" | "tag" | "link"
+  name: string
+  styles?: Record<string, string>
+  props: Record<string, unknown>
+}
+
+const component = ({ kind, name, styles = {}, props }: ComponentOptions): Component => ({
+  _id: `c${utils.newid()}`,
+  _component: `@budibase/standard-components/${kind}`,
+  _instanceName: name,
+  _styles: { normal: styles, hover: {}, active: {}, selected: {} },
+  ...props,
 })
 
-const link = (
-  id: string,
-  label: string,
-  url: string,
-  options: Record<string, unknown> = {}
-): Component => ({
-  _id: id,
-  _component: "@budibase/standard-components/link",
-  _instanceName: id,
-  _styles: componentStyles(),
-  text: label,
-  url,
-  openInNewTab: true,
-  size: "L",
-  ...options,
-})
+interface ContainerOptions {
+  name: string
+  children: Component[]
+  styles?: Record<string, string>
+  hAlign?: "stretch" | "center" | "left"
+  vAlign?: "top" | "middle" | "stretch"
+  gap?: "N" | "S" | "M"
+  size?: "shrink" | "grow"
+  wrap?: boolean
+  direction?: "column" | "row"
+}
 
-const button = (id: string, label: string, url: string): Component => ({
-  _id: id,
-  _component: "@budibase/standard-components/button",
-  _instanceName: id,
-  _styles: componentStyles(),
-  text: label,
-  type: "overBackground",
-  size: "L",
-  onClick: [
-    {
-      "##eventHandlerType": "Navigate To",
-      parameters: {
-        type: "url",
-        url,
-        externalNewTab: true,
-      },
+const container = ({
+  name,
+  children,
+  styles,
+  direction = "column",
+  ...options
+}: ContainerOptions) =>
+  component({
+    kind: "container",
+    name,
+    styles,
+    props: {
+      _children: children,
+      layout: "flex",
+      direction,
+      hAlign: direction === "row" ? "left" : "stretch",
+      vAlign: direction === "row" ? "middle" : "top",
+      gap: "S",
+      size: "shrink",
+      wrap: false,
+      ...options,
     },
-  ],
-})
+  })
 
-const feature = (
-  id: string,
-  iconName: string,
-  title: string,
-  description: string,
-  url: string,
-  linkLabel: string
-) =>
-  container(
-    id,
-    [
-      container(
-        `${id}-heading`,
-        [
-          icon(`${id}-icon`, iconName, "#1a6cd3"),
-          text(`${id}-title`, `**${title}**`, "18px", "#1c1e21"),
+const row = (options: ContainerOptions) => container({ ...options, direction: "row" })
+
+interface TextOptions {
+  name: string
+  text: string
+  size?: number
+  color?: string
+  align?: "left" | "center"
+}
+
+const text = ({ name, text, size = 18, color = white, align = "left" }: TextOptions) =>
+  component({
+    kind: "textv2",
+    name,
+    props: { text, size: `${size}px`, color, align },
+  })
+
+interface IconOptions {
+  name: string
+  icon: string
+  color: string
+  size?: number
+  weight?: "regular" | "fill"
+}
+
+const icon = ({ name, icon, color, size = 20, weight = "regular" }: IconOptions) =>
+  component({ kind: "iconphosphor", name, props: { icon, color, size, weight } })
+
+interface ExampleOptions {
+  name: string
+  borderColor: string
+  header: string
+  title: string
+  symbol: string
+  color: string
+  action: IconOptions
+  rows: Component[]
+}
+
+const example = ({
+  name,
+  borderColor,
+  header,
+  title,
+  symbol,
+  color,
+  action,
+  rows,
+}: ExampleOptions) =>
+  container({
+    name,
+    vAlign: "stretch",
+    styles: {
+      width: "254px",
+      height: "166px",
+      background: "#172537",
+      ...padding({ vertical: 12 }),
+      ...border({ color: borderColor }),
+      "box-shadow": "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+    },
+    children: [
+      row({
+        name: header,
+        hAlign: "stretch",
+        children: [
+          row({
+            name: title,
+            children: [
+              icon({ name: `${title} icon`, icon: symbol, color }),
+              text({ name: "Panel title", text: `**${title}**` }),
+            ],
+          }),
+          icon(action),
         ],
-        {},
-        { direction: "row", hAlign: "left", vAlign: "middle", gap: "S" }
-      ),
-      text(`${id}-description`, description, "18px", "#525860"),
-      link(`${id}-link`, linkLabel, url, {
-        color: "#1a6cd3",
-        bold: true,
+      }),
+      ...rows,
+    ],
+  })
+
+const field = ({ name, symbol, type }: { name: string; symbol: string; type: string }) =>
+  row({
+    name,
+    hAlign: "stretch",
+    children: [
+      row({
+        name: `${name} field`,
+        children: [
+          icon({ name: "Field type", icon: symbol, color: cyan, size: 17 }),
+          text({ name: "Column", text: name, size: 14 }),
+        ],
+      }),
+      text({ name: "Type", text: type, size: 14, color: secondary }),
+    ],
+  })
+
+const input = ({ symbol, value }: { symbol: string; value: string }) =>
+  row({
+    name: value,
+    styles: {
+      background: "#0E192A",
+      ...border({ color: "#324D6B", radius: "0.25rem" }),
+      ...padding({ vertical: 4, horizontal: 8 }),
+    },
+    children: [
+      icon({ name: "Input icon", icon: symbol, color: blue, size: 16 }),
+      text({ name: "Value", text: value, size: 14 }),
+    ],
+  })
+
+interface RoleOptions {
+  name: string
+  symbol: string
+  permission: string
+  color: string
+  fill: string
+}
+
+const role = ({ name, symbol, permission, color, fill }: RoleOptions) =>
+  row({
+    name,
+    hAlign: "stretch",
+    children: [
+      row({
+        name: "Role",
+        children: [
+          icon({ name: "User icon", icon: symbol, color, size: 19 }),
+          text({ name: "Role name", text: name, size: 14 }),
+        ],
+      }),
+      component({
+        kind: "tag",
+        name: permission,
+        props: { text: permission, color: fill, textColor: color, size: "S" },
       }),
     ],
-    {
-      background: "#ffffff",
-      "border-color": "#ebedf0",
-      "border-radius": "1rem",
-      "border-style": "solid",
-      "border-width": "1px",
-      "padding-bottom": "16px",
-      "padding-left": "16px",
-      "padding-right": "16px",
-      "padding-top": "16px",
-      width: "420px",
+  })
+
+interface GuideOptions {
+  step: string
+  name: string
+  title: string
+  summary: string
+  link: string
+  path: string
+  color: string
+  tint: string
+  preview: Component
+}
+
+const guide = ({ step, name, title, summary, link, path, color, tint, preview }: GuideOptions) =>
+  container({
+    name: `${name} guide`,
+    size: "grow",
+    gap: "N",
+    styles: {
+      background: "#151F2E",
+      width: "296px",
+      ...padding({ vertical: 12 }),
+      ...border({ color: "#2F4056", radius: "1rem" }),
     },
-    { gap: "S", size: "shrink" }
-  )
+    children: [
+      container({
+        name: `${name} example`,
+        hAlign: "center",
+        vAlign: "middle",
+        styles: {
+          background: tint,
+          height: "200px",
+          ...padding({ vertical: 12, horizontal: 8 }),
+          "border-radius": "0.5rem",
+        },
+        children: [preview],
+      }),
+      container({
+        name: `${name} details`,
+        styles: padding({ vertical: 16, horizontal: 12 }),
+        children: [
+          text({ name: "Step", text: `**${step}   /   ${name.toUpperCase()}**`, size: 14, color }),
+          text({ name: "Topic", text: `**${title}**`, size: 24 }),
+          text({ name: "Summary", text: summary, color: secondary }),
+          component({
+            kind: "link",
+            name: `Read about ${name}`,
+            props: {
+              text: `${link}  →`,
+              url: docs + path,
+              openInNewTab: true,
+              bold: true,
+              align: "left",
+              size: "L",
+              color,
+            },
+          }),
+        ],
+      }),
+    ],
+  })
+
+const dataGuide = () =>
+  guide({
+    step: "01",
+    name: "Data",
+    title: "Connect your data",
+    summary: "Bring in records from a SQL database or a REST API.",
+    link: "Explore connections",
+    path: "data/connecting-sql",
+    color: cyan,
+    tint: "#102A36",
+    preview: example({
+      name: "Sightings table",
+      borderColor: "#356E80",
+      header: "Table header",
+      title: "Sightings",
+      symbol: "table",
+      color: cyan,
+      action: { name: "Connected", icon: "check-circle", color: mint, weight: "fill" },
+      rows: [
+        field({ name: "Species", symbol: "text-aa", type: "Text" }),
+        field({ name: "Location", symbol: "map-pin", type: "Text" }),
+        field({ name: "Seen on", symbol: "calendar-blank", type: "Date" }),
+      ],
+    }),
+  })
+
+const designGuide = () =>
+  guide({
+    step: "02",
+    name: "Design",
+    title: "Build your screens",
+    summary: "Build a form to add records and a table to browse them.",
+    link: "Explore the builder",
+    path: "apps/overview",
+    color: blue,
+    tint: "#122540",
+    preview: example({
+      name: "Sighting form",
+      borderColor: "#3D6097",
+      header: "Form header",
+      title: "New sighting",
+      symbol: "note-pencil",
+      color: blue,
+      action: { name: "Builder cursor", icon: "cursor", color: blue, size: 21, weight: "fill" },
+      rows: [
+        input({ symbol: "bird", value: "Herring gull" }),
+        input({ symbol: "map-pin", value: "Belfast Lough" }),
+        input({ symbol: "calendar-blank", value: "18 June 2026" }),
+      ],
+    }),
+  })
+
+const accessGuide = () =>
+  guide({
+    step: "03",
+    name: "Access",
+    title: "Set permissions",
+    summary: "Assign roles to control who can view or edit records.",
+    link: "Explore roles",
+    path: "access-control/roles",
+    color: mint,
+    tint: "#102E2C",
+    preview: example({
+      name: "Access settings",
+      borderColor: "#317362",
+      header: "Roles header",
+      title: "Team access",
+      symbol: "shield-check",
+      color: mint,
+      action: { name: "Access settings", icon: "sliders-horizontal", color: secondary, size: 16 },
+      rows: [
+        role({
+          name: "Observer",
+          symbol: "binoculars",
+          permission: "Can add",
+          color: mint,
+          fill: "#15473E",
+        }),
+        role({
+          name: "Reviewer",
+          symbol: "user-check",
+          permission: "Can edit",
+          color: blue,
+          fill: "#213D61",
+        }),
+        role({
+          name: "Visitor",
+          symbol: "user",
+          permission: "Can view",
+          color: secondary,
+          fill: "#2A3B51",
+        }),
+      ],
+    }),
+  })
 
 export function createOnboardingWelcomeScreen(workspaceAppId: string): Screen {
-  const content = container(
-    "welcome-content",
-    [
-      container(
-        "welcome-masthead",
-        [
-          container(
-            "welcome-brand",
-            [
-              text(
-                "welcome-brand-name",
-                "**SUPERTOOLMAKE**",
-                "14px",
-                "#1c1e21",
-                "letter-spacing: 0.16em; font-weight: 800;"
-              ),
-            ],
-            {},
-            { direction: "row", hAlign: "left", vAlign: "middle", gap: "S" }
-          ),
-          text(
-            "welcome-masthead-note",
-            "**OPEN SOURCE / LOW-CODE**",
-            "12px",
-            "#525860",
-            "letter-spacing: 0.12em; font-weight: 700;"
-          ),
+  const introduction = container({
+    name: "Introduction",
+    hAlign: "center",
+    styles: { "padding-top": "4px", "padding-bottom": "32px" },
+    children: [
+      row({
+        name: "Headline",
+        hAlign: "center",
+        wrap: true,
+        children: [
+          text({ name: "Opening", text: "# Your data.", size: 24, align: "center" }),
+          text({ name: "Emphasis", text: "# Your app.", size: 24, color: mint, align: "center" }),
         ],
-        {},
-        {
-          direction: "row",
-          hAlign: "stretch",
-          vAlign: "middle",
-          gap: "M",
-          wrap: true,
-        }
-      ),
-      container(
-        "welcome-hero",
-        [
-          text("welcome-title", "# Build useful apps without the heavy stack.", "24px", "#ffffff"),
-          text(
-            "welcome-summary",
-            "SuperToolMake is a lightweight, open source platform for building forms and web apps on top of your own data.",
-            "18px",
-            "#f2f2f2"
-          ),
-          container(
-            "welcome-hero-links",
-            [button("welcome-docs-button", "Read the docs", "https://supertoolmake.com/docs/")],
-            {},
-            {
-              direction: "row",
-              hAlign: "left",
-              vAlign: "top",
-              gap: "S",
-              wrap: true,
-            }
-          ),
-        ],
-        {
-          "background-image": "linear-gradient(135deg, #0a1628 0%, #134c94 50%, #1a6cd3 100%)",
-          "border-radius": "1rem",
-          "padding-bottom": "32px",
-          "padding-left": "32px",
-          "padding-right": "32px",
-          "padding-top": "32px",
-        },
-        { gap: "M" }
-      ),
-      container(
-        "welcome-paths-section",
-        [
-          text(
-            "welcome-paths-title",
-            "From connected data to a finished app.",
-            "24px",
-            "#1c1e21",
-            "font-weight: 800;"
-          ),
-          text(
-            "welcome-paths-summary",
-            "Everything you need is organised in one workspace.",
-            "18px",
-            "#525860"
-          ),
-          container(
-            "welcome-features",
-            [
-              feature(
-                "welcome-data",
-                "database",
-                "Connect your data",
-                "Bring PostgreSQL, MySQL, SQL Server, REST APIs, and other connectors into one place.",
-                "https://supertoolmake.com/docs/data/connecting-sql",
-                "Explore data connections"
-              ),
-              feature(
-                "welcome-apps",
-                "browser",
-                "Design forms and apps",
-                "Assemble responsive screens and forms with a drag-and-drop builder, backed by live data.",
-                "https://supertoolmake.com/docs/apps/overview",
-                "Explore app building"
-              ),
-              feature(
-                "welcome-access",
-                "shield-check",
-                "Control access",
-                "Protect screens, tables, and queries with built-in roles or your own custom roles.",
-                "https://supertoolmake.com/docs/access-control/roles",
-                "Explore access control"
-              ),
-            ],
-            { "margin-bottom": "32px", "margin-top": "32px" },
-            {
-              direction: "row",
-              hAlign: "left",
-              vAlign: "top",
-              gap: "M",
-              wrap: true,
-            }
-          ),
-        ],
-        {},
-        { gap: "S" }
-      ),
+      }),
+      text({
+        name: "Introduction",
+        text: "Build lightweight forms and web apps on top of your existing database.",
+        color: secondary,
+        align: "center",
+      }),
     ],
-    {},
-    { gap: "M", size: "grow" }
-  )
+  })
+
+  const guides = row({
+    name: "Getting started",
+    gap: "M",
+    wrap: true,
+    hAlign: "center",
+    vAlign: "stretch",
+    children: [dataGuide(), designGuide(), accessGuide()],
+  })
+
+  const content = container({
+    name: "Welcome content",
+    gap: "N",
+    styles: { width: "1124px" },
+    children: [introduction, guides],
+  })
 
   return {
-    showNavigation: false,
-    width: "Large",
+    showNavigation: true,
+    width: "Max",
+    screenBackground: background,
     routing: { route: "/", roleId: "BASIC", homeScreen: true },
     name: ONBOARDING_WELCOME_SCREEN_NAME,
     workspaceAppId,
-    props: {
-      _id: "c38f2b9f250fb4c33965ce47e12c02a81",
-      _component: "@budibase/standard-components/container",
-      _styles: componentStyles({
-        height: "100vh",
-        "padding-bottom": "48px",
-        "padding-left": "20px",
-        "padding-right": "20px",
-        "padding-top": "32px",
-      }),
-      _children: [content],
-      _instanceName: "SuperToolMake Welcome",
-      layout: "flex",
-      direction: "column",
-      hAlign: "stretch",
-      vAlign: "top",
-      size: "grow",
-      gap: "M",
-    },
+    props: container({
+      name: "Studio Native",
+      gap: "N",
+      children: [
+        container({
+          name: "Page margins",
+          hAlign: "center",
+          styles: {
+            width: "100%",
+            ...padding({ vertical: 4, horizontal: 12 }),
+            "padding-bottom": "32px",
+          },
+          children: [content],
+        }),
+      ],
+    }),
   }
 }

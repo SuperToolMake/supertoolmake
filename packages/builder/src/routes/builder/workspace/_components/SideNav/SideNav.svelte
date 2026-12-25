@@ -31,6 +31,7 @@ import {
   appStore,
   datasources,
   queries,
+  queryDatasources,
   tables,
   workspaceAppStore,
   workspaceFavouriteStore,
@@ -79,7 +80,7 @@ const generateResourceLookup = (allResourceStores: Readable<AllResourceStores>) 
   return derivedMemo(allResourceStores, (stores) => {
     const lookup: Record<string, UIFavouriteResource> = {}
     const favourites = get(favouriteLookup)
-    const datasourceMap = get(datasourceLookup)
+    const datasourceMap = get(queryDatasources).byId
 
     for (const key of Object.keys(stores) as Array<keyof AllResourceStores>) {
       const resources = stores[key] as ResourceItem[]
@@ -97,7 +98,7 @@ const generateResourceLookup = (allResourceStores: Readable<AllResourceStores>) 
         const isRestQuery =
           favourite.resourceType === WorkspaceResource.QUERY &&
           isQueryResource(resource) &&
-          datasourceMap[resource.datasourceId]?.source === IntegrationTypes.REST
+          datasourceMap.get(resource.datasourceId)?.source === IntegrationTypes.REST
 
         const entry: UIFavouriteResource = {
           name: resource.name,
@@ -169,9 +170,8 @@ const resourceLink = (favourite: WorkspaceFavourite): ResourceLinkResult | null 
     },
     [WorkspaceResource.QUERY]: (id: string) => {
       const queriesStore = get(queries)
-      const datasourceMap = get(datasourceLookup) || {}
-      const query = queriesStore.list?.find((q) => q._id === id)
-      const datasource = query?.datasourceId ? datasourceMap[query.datasourceId] : undefined
+      const query = queriesStore.list.find((q) => q._id === id)
+      const datasource = get(queryDatasources).byId.get(query?.datasourceId)
       const basePath = helpers.isSQL(datasource) ? "data" : "apis"
       return {
         path: `${appPrefix}${basePath}/query/[queryId]`,
@@ -413,9 +413,7 @@ onDestroy(() => {
                               <Icon
                                 name="globe-simple"
                                 size="S"
-                                hoverable
-                                color="#fff"
-                                hoverColor="#fff"
+                                color="var(--live-app-icon-color, #fff)"
                                 tooltip="View live app"
                                 tooltipType={TooltipType.Info}
                                 tooltipPosition={TooltipPosition.Top}

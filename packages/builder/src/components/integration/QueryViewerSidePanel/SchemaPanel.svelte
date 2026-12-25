@@ -5,15 +5,11 @@ import { keyValueArrayToRecord } from "../query"
 
 export let schema
 export let onSchemaChange = () => {}
-
-const handleChange = (e) => {
-  onSchemaChange(keyValueArrayToRecord(e.detail))
-}
 </script>
 
 {#key schema}
   <KeyValueBuilder
-    on:change={handleChange}
+    onChange={entries => onSchemaChange(keyValueArrayToRecord(entries))}
     object={schema}
     name="field"
     headings

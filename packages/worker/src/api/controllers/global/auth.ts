@@ -26,7 +26,7 @@ import {
 } from "@supertoolmake/types"
 import type { Next } from "koa"
 import env from "../../../environment"
-
+import { recordIpFailure } from "../../../middleware/ipLockout"
 import * as authSdk from "../../../sdk/auth"
 import * as userSdk from "../../../sdk/users"
 
@@ -107,12 +107,16 @@ export const login = async (ctx: Ctx<LoginRequest, LoginResponse>, next: Next) =
 
   const dbUser = await userSdk.db.getUserByEmail(email)
   if (dbUser && (await userSdk.db.isPreventPasswordActions(dbUser))) {
+    recordIpFailure(ctx)
     console.log(`[auth] login prevented due to sso enforcement email=${normalizeEmail(email)}`)
     ctx.throw(403, "Invalid credentials")
   }
 
   return passport.authenticate("local", async (err: any, user: User, info: any) => {
     if (err || !user) {
+      if (!err) {
+        recordIpFailure(ctx)
+      }
       await onFailed(email)
       if (await isLocked(email)) {
         return handleLockoutResponse(ctx, email)

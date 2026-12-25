@@ -1,5 +1,6 @@
 <script>
 import { Body, Heading, Layout } from "@supertoolmake/bbui"
+import { setContext } from "svelte"
 import { API } from "@/api"
 import { bb } from "@/stores/bb"
 import {
@@ -16,6 +17,8 @@ import PreviewOverlay from "./_components/PreviewOverlay.svelte"
 import SideNav from "./_components/SideNav/SideNav.svelte"
 
 export let application
+
+setContext("query-preview", {})
 
 let sideNav
 let promise = getPackage(application)

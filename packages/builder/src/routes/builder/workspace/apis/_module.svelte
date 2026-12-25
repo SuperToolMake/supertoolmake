@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Layout } from "@supertoolmake/bbui"
-import type { Datasource } from "@supertoolmake/types"
 import { goto as gotoStore, isActive } from "@roxi/routify"
 import { onMount } from "svelte"
 import DatasourceNavigator from "@/components/backend/DatasourceNavigator/DatasourceNavigator.svelte"
@@ -8,9 +7,9 @@ import NavHeader from "@/components/common/NavHeader.svelte"
 import { getHorizontalResizeActions } from "@/components/common/resizable"
 import TopBar from "@/components/common/TopBar.svelte"
 import Panel from "@/components/design/Panel.svelte"
-import { IntegrationTypes } from "@/constants/backend"
-import { builderStore, datasources } from "@/stores/builder"
-import { helpers } from "@supertoolmake/shared-core"
+import { builderStore } from "@/stores/builder"
+import { apiNavigation, isApiConnector, sortByDatasourceName } from "@/stores/builder/apiNavigation"
+import AddDataMenu from "../_components/AddDataMenu.svelte"
 
 let searchValue: string
 let panelWidth = 260
@@ -25,16 +24,7 @@ const loadPanelWidth = () => {
   }
 }
 
-const sortByDatasourceName = (a: SortableDatasource, b: SortableDatasource) =>
-  (a.name || "").localeCompare(b.name || "", undefined, {
-    sensitivity: "base",
-  })
-
-const datasourceFilter = (datasource: any) => !helpers.isSQL(datasource)
-
 $: goto = $gotoStore
-
-type SortableDatasource = Pick<Datasource, "name">
 
 const [resizable, resizableHandle] = getHorizontalResizeActions(panelWidth, (width: number) => {
   if (width) {
@@ -47,21 +37,16 @@ onMount(() => {
   loadPanelWidth()
 })
 
-$: restDatasources = ($datasources.list || []).filter(
-  (datasource) => datasource.source === IntegrationTypes.REST
-)
-$: hasRestDatasources = restDatasources.length > 0
-
-$: nonSqlDatasources = ($datasources.list || []).filter((datasource) => !helpers.isSQL(datasource))
-$: hasNonSqlDatasources = nonSqlDatasources.length > 0
-
 const APIS_BASE_ROUTE = "/builder/workspace/apis"
 
 $: shouldRedirectToNew =
-  !(hasNonSqlDatasources || hasRestDatasources || $isActive("./new")) && $isActive(APIS_BASE_ROUTE)
+  !$apiNavigation.hasApis &&
+  !$isActive("./new") &&
+  !$isActive("./query/new") &&
+  $isActive(APIS_BASE_ROUTE)
 
 $: if (shouldRedirectToNew) {
-  goto("./new")
+  goto("./new", {}, { mode: "replace" })
 }
 </script>
 
@@ -77,15 +62,15 @@ $: if (shouldRedirectToNew) {
               title="APIs"
               placeholder="Search APIs"
               bind:value={searchValue}
-              onAdd={() => {
-                goto("./new")
-              }}
-            />
+            >
+              <AddDataMenu slot="add" section="apis" />
+            </NavHeader>
           </span>
-          <Layout paddingX="L" paddingY="none" gap="S">
+          <Layout paddingX="L" paddingY="none">
             <DatasourceNavigator
               searchTerm={searchValue}
-              {datasourceFilter}
+              restQueries={$apiNavigation.restQueries}
+              datasourceFilter={isApiConnector}
               datasourceSort={sortByDatasourceName}
             />
           </Layout>
@@ -120,6 +105,9 @@ $: if (shouldRedirectToNew) {
     justify-content: flex-start;
     align-items: stretch;
     height: 0;
+  }
+  .data:has(:global(.query-workspace.expanded)) .panel-container {
+    display: none;
   }
   .panel-container {
     display: flex;

@@ -223,8 +223,11 @@ export default function positionDropdown(element: HTMLElement, opts: Opts) {
         if (align === PopoverAlignment.Left) {
           applyXStrategy("EndToEnd")
         }
-        // Swap right-outside to left-outside
-        else if (align === PopoverAlignment.RightOutside) {
+        // Flip side menus to the left when they won't fit on the right.
+        else if (
+          align === PopoverAlignment.RightOutside ||
+          align === PopoverAlignment.RightContextMenu
+        ) {
           applyXStrategy("EndToStart")
         }
       }

@@ -4,6 +4,9 @@ import type { SMTPServerOptions, SMTPServerSession } from "smtp-server"
 import { SMTPServer } from "smtp-server"
 import type TestConfiguration from "../TestConfiguration"
 
+/**
+ * @deprecated prefer mocking the email transport directly in new tests.
+ */
 export function mock() {
   const sendMailMock = jest.fn()
   const nodemailer = require("nodemailer")

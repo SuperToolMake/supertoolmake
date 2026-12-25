@@ -12,13 +12,15 @@ export const defaultStore = {
 export const createDatasourceCreationStore = () => {
   const store = writable(defaultStore)
 
+  store.reset = () => store.set(defaultStore)
+
   store.cancel = () => {
     const $store = get(store)
     // If the datasource has already been created, mark the store as finished.
     if ($store.stage === "selectTables") {
       store.markAsFinished()
     } else {
-      store.set(defaultStore)
+      store.reset()
     }
   }
 
@@ -81,6 +83,7 @@ export const createDatasourceCreationStore = () => {
   return {
     subscribe: store.subscribe,
     cancel: store.cancel,
+    reset: store.reset,
     googleAuthStage: store.googleAuthStage,
     setIntegration: store.setIntegration,
     setConfig: store.setConfig,

@@ -1,12 +1,11 @@
 <script>
 import { ModalContent, Select } from "@supertoolmake/bbui"
-import { ThemeOptions } from "@supertoolmake/shared-core"
-import { themeStore } from "@/stores/portal"
+import { builderThemeOptions, themeStore } from "@/stores/portal/theme"
 </script>
 
 <ModalContent title="Theme">
   <Select
-    options={ThemeOptions}
+    options={builderThemeOptions}
     bind:value={$themeStore.theme}
     placeholder={null}
     getOptionLabel={x => x.name}

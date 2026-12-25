@@ -28,14 +28,6 @@ export class ThemeStore extends BudiStore<ThemeState> {
     })
   }
 
-  save = async (theme: Theme, appId: string) => {
-    const app = await API.saveAppMetadata(appId, { theme })
-    this.update((state) => ({
-      ...state,
-      theme: ensureValidTheme(app.theme, DefaultAppTheme),
-    }))
-  }
-
   saveCustom = async (theme: Partial<AppCustomTheme>, appId: string) => {
     const updated = { ...get(this).customTheme, ...theme }
     const app = await API.saveAppMetadata(appId, { customTheme: updated })
