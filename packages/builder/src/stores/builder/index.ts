@@ -7,7 +7,7 @@ import componentTreeNodesStore from "./componentTreeNodes"
 import { componentTreeSearchStore } from "./componentTreeSearch"
 import { contextMenuStore } from "./contextMenu"
 import { dataAPI, dataEnvironmentStore } from "./dataEnvironment"
-import { datasources } from "./datasources"
+import { datasources, queryDatasources } from "./datasources"
 import { deploymentStore } from "./deployment"
 import { hoverStore } from "./hover"
 import { initialiseBuilder } from "./initialise"
@@ -56,6 +56,7 @@ export {
   permissions,
   previewStore,
   queries,
+  queryDatasources,
   roles,
   screenComponentErrorList,
   screenComponentErrors,

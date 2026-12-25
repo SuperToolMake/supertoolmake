@@ -5,13 +5,13 @@ import { goto, isActive } from "@roxi/routify"
 import { getContext } from "svelte"
 import { API } from "@/api"
 import { IntegrationTypes } from "@/constants/backend"
-import { WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
 import { bb } from "@/stores/bb"
 import {
   appStore,
   datasources,
   previewStore,
   queries,
+  queryDatasources,
   sortedScreens,
   tables,
 } from "@/stores/builder"
@@ -83,13 +83,9 @@ const tableCommands = (tables) => {
 }
 
 const queryCommands = (queries) => {
-  const datasourceLookup = new Map(
-    ($datasources.list || []).map((datasource) => [datasource._id, datasource])
-  )
   return queries.map((query) => {
-    const datasource = datasourceLookup.get(query.datasourceId)
-    const isRest =
-      datasource?.source === IntegrationTypes.REST || query.datasourceId === WORKSPACE_API_CONFIG_ID
+    const datasource = $queryDatasources.byId.get(query.datasourceId)
+    const isRest = datasource?.source === IntegrationTypes.REST
     return {
       type: "Query",
       name: query.name,

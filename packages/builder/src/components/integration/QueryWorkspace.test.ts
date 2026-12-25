@@ -57,6 +57,18 @@ describe("Query workspace", () => {
     localStorage.clear()
   })
 
+  it("only inspects visible rows for preview columns and discovers more on demand", async () => {
+    const keys = vi.fn(() => ["habitat"])
+    const last = new Proxy({ habitat: "Lagoon" }, { ownKeys: keys })
+    preview.mockResolvedValue({ rows: [...Array(50).fill({ species: "Gull" }), last] })
+    renderWorkspace()
+    await fireEvent.click(screen.getByRole("button", { name: /Run query/ }))
+    const load = await screen.findByRole("button", { name: "Load more" })
+    expect(keys).not.toHaveBeenCalled()
+    await fireEvent.click(load)
+    expect(await screen.findByText("Lagoon")).toBeTruthy()
+  })
+
   it("focuses the name of a new REST request and forwards Tab to the URL field", async () => {
     const focusQuery = vi.fn()
     const { rerender } = renderWorkspace({ rest: true })

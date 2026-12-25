@@ -12,7 +12,7 @@ import { derived, get, type Writable } from "svelte/store"
 import { API } from "@/api"
 import { duplicateName } from "@/helpers/duplicate"
 import { DerivedBudiStore } from "@/stores/BudiStore"
-import { datasources } from "./datasources"
+import { queryDatasources } from "./datasources"
 import { integrations } from "./integrations"
 
 const sortQueries = (queryList: Query[]) => {
@@ -65,14 +65,11 @@ export class QueryStore extends DerivedBudiStore<BuilderQueryStore, DerivedQuery
   }
 
   async save(datasourceId: string, query: SaveQueryRequest) {
-    const _integrations = get(integrations)
-    const dataSource = get(datasources).list.filter((ds) => ds._id === datasourceId)
-    // Check if readable attribute is found
-    if (dataSource.length !== 0) {
-      const integration = _integrations[dataSource[0].source]
-      const readable = integration?.query[query.queryVerb].readable
-      if (readable) {
-        query.readable = readable
+    const datasource = get(queryDatasources).byId.get(datasourceId)
+    if (datasource) {
+      const definition = get(integrations)[datasource.source]?.query[query.queryVerb]
+      if (definition?.readable !== undefined) {
+        query.readable = definition.readable
       }
     }
     query.datasourceId = datasourceId

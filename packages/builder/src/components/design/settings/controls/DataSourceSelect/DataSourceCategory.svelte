@@ -5,7 +5,7 @@ import IntegrationIcon from "@/components/backend/DatasourceNavigator/Integratio
 import { IntegrationTypes } from "@/constants/backend"
 import { TableNames } from "@/constants"
 import { customQueryIconColor, customQueryIconText } from "@/helpers/data/utils"
-import { datasources } from "@/stores/builder"
+import { datasources, queryDatasources } from "@/stores/builder"
 
 export let dividerState
 export let heading
@@ -30,7 +30,7 @@ const isRestQuery = (entry) => {
   if (entry?.type !== "query") {
     return false
   }
-  const datasource = $datasources.list.find((ds) => ds._id === entry.datasourceId)
+  const datasource = $queryDatasources.byId.get(entry.datasourceId)
   return datasource?.source === IntegrationTypes.REST
 }
 
@@ -38,7 +38,7 @@ const isSqlQuery = (entry) => {
   if (entry?.type !== "query") {
     return false
   }
-  const datasource = $datasources.list.find((ds) => ds._id === entry.datasourceId)
+  const datasource = $queryDatasources.byId.get(entry.datasourceId)
   return (
     datasource?.source === IntegrationTypes.POSTGRES ||
     datasource?.source === IntegrationTypes.MYSQL ||
@@ -50,7 +50,7 @@ const getDatasourceForEntry = (entry) => {
   if (entry?.type !== "query" && entry?.type !== "table") {
     return null
   }
-  return $datasources.list.find((ds) => ds._id === entry.datasourceId)
+  return $queryDatasources.byId.get(entry.datasourceId)
 }
 
 const shouldInclude = (entry) => {

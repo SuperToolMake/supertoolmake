@@ -237,9 +237,7 @@ class QueryRunner {
   async runAnotherQuery(queryId: string, currentParameters: Record<string, any>) {
     const db = context.getWorkspaceDB()
     const query = await db.get<Query>(queryId)
-    const datasource = await sdk.datasources.get(query.datasourceId, {
-      enriched: true,
-    })
+    const { datasource } = await sdk.workspaceApis.getQueryDatasource(query.datasourceId)
     // enrich parameters with dynamic queries defaults
     const defaultParams = query.parameters || []
     for (const param of defaultParams) {

@@ -32,6 +32,30 @@ describe("redis", () => {
     await redis.finish()
   })
 
+  describe("slot reservations", () => {
+    it("atomically limits parallel reservations and gives them an expiry", async () => {
+      const key = randomUUID()
+      const attempts = Array.from({ length: 10 }, () =>
+        redis.reserveSlot({ key, id: randomUUID(), limit: 2, ttlSeconds: 60 })
+      )
+      const results = await Promise.all(attempts)
+      expect(results.filter(Boolean)).toHaveLength(2)
+      expect(await redis.getTTL(key)).toBeGreaterThan(0)
+    })
+
+    it("keeps a new failure when a reservation from the previous window is released", async () => {
+      const key = randomUUID()
+      const old = { key, id: randomUUID(), limit: 1, ttlSeconds: 60 }
+      await redis.reserveSlot(old)
+      await redis.setExpiry(key, 0)
+      const current = { ...old, id: randomUUID() }
+      await redis.reserveSlot(current)
+      await redis.retainSlot(current)
+      await redis.releaseSlot(old)
+      expect(await redis.reserveSlot({ ...old, id: randomUUID() })).toBe(false)
+    })
+  })
+
   describe("store", () => {
     it("a basic value can be persisted", async () => {
       const key = structures.uuid()

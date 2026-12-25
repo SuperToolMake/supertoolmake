@@ -7,7 +7,8 @@ export let rows: PreviewQueryResponse["rows"]
 export let limit: number
 
 // Saved schemas retain fields that older versions of the query returned.
-$: columns = new Set(rows.flatMap((row) => Object.keys(row ?? {})))
+$: visibleRows = rows.slice(0, limit)
+$: columns = new Set(visibleRows.flatMap((row) => Object.keys(row ?? {})))
 $: previewSchema = Object.fromEntries(
   Array.from(columns, (name) => [name, schema[name] || "string"])
 )
@@ -16,7 +17,7 @@ $: previewSchema = Object.fromEntries(
 <div class="table">
   <Table
     schema={previewSchema}
-    data={rows.slice(0, limit)}
+    data={visibleRows}
     compact
     allowClickRows={false}
     allowEditRows={false}

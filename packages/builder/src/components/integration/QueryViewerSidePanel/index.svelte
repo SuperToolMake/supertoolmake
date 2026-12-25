@@ -81,7 +81,7 @@ $: if (!tabs.includes(resultTab)) resultTab = primary
 <section class="results" class:collapsed aria-label="Query results">
   <div class="toolbar">
     <div class="tabs" role="group" aria-label="Result view">
-      {#each tabs as tab}
+      {#each tabs as tab (tab)}
         <button
           aria-pressed={resultTab === tab}
           on:click={() => {

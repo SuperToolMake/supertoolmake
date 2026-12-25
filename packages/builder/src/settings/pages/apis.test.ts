@@ -9,20 +9,17 @@ const { hideSettings, save } = vi.hoisted(() => ({
 
 vi.mock("@/stores/bb", () => ({ bb: { hideSettings } }))
 vi.mock("@/stores/builder", async () => {
-  const { readable } = await import("svelte/store")
   return {
     workspaceApis: {
-      ...readable({
-        datasource: {
-          config: {
-            staticVariables: { region: "west" },
-            authConfigs: [
-              { _id: "accounts", name: "Accounts", type: "bearer", config: { token: "test" } },
-            ],
-          },
+      fetch: vi.fn(async () => ({
+        _rev: "1",
+        config: {
+          staticVariables: { region: "west" },
+          authConfigs: [
+            { _id: "accounts", name: "Accounts", type: "bearer", config: { token: "test" } },
+          ],
         },
-      }),
-      fetch: vi.fn(),
+      })),
       save,
     },
   }
@@ -76,7 +73,7 @@ describe("API settings", () => {
     expect(document.activeElement).toBe(token)
     await fireEvent.click(add)
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    expect(save.mock.calls[0][0].authConfigs).toContainEqual(
+    expect(save.mock.calls[0][0].config.authConfigs).toContainEqual(
       expect.objectContaining({ name: "Test", type: "bearer", config: { token: "123" } })
     )
   })
@@ -92,7 +89,10 @@ describe("API settings", () => {
     await fireEvent.click(await screen.findByText("Accounts"))
     await fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    expect(save).toHaveBeenCalledWith({ authConfigs: [], staticVariables: { region: "west" } })
+    expect(save).toHaveBeenCalledWith({
+      _rev: "1",
+      config: { authConfigs: [], staticVariables: { region: "west" } },
+    })
   })
 
   it("closes the settings modal after saving", async () => {

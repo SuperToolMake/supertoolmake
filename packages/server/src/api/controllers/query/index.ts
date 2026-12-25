@@ -23,7 +23,6 @@ import {
   type Query,
   type QueryResponse,
   type QuerySchema,
-  type RestConfig,
   type SaveQueryRequest,
   type SaveQueryResponse,
   type SessionCookie,
@@ -53,41 +52,6 @@ function sanitiseUserStructure(user: ContextUser) {
   const copiedUser = cloneDeep(user)
   delete copiedUser.roles
   return copiedUser
-}
-
-const getDatasource = async (datasourceId: string) => {
-  if (datasourceId === WORKSPACE_API_CONFIG_ID) {
-    return await sdk.workspaceApis.getWithEnvVars()
-  }
-  const result = await sdk.datasources.getWithEnvVars(datasourceId)
-  if (result.datasource.source !== SourceName.REST) {
-    return result
-  }
-
-  const shared = await sdk.workspaceApis.getWithEnvVars()
-  const datasourceConfig = result.datasource.config || {}
-  const { url: _sharedUrl, ...sharedConfig } = shared.datasource.config || {}
-  const sharedAuth = sharedConfig.authConfigs || []
-  const datasourceAuth = datasourceConfig.authConfigs || []
-  const datasourceAuthIds = new Set(datasourceAuth.map((auth: any) => auth._id))
-
-  result.datasource.config = {
-    ...sharedConfig,
-    ...datasourceConfig,
-    defaultHeaders: {
-      ...(sharedConfig.defaultHeaders || {}),
-      ...(datasourceConfig.defaultHeaders || {}),
-    },
-    staticVariables: {
-      ...(sharedConfig.staticVariables || {}),
-      ...(datasourceConfig.staticVariables || {}),
-    },
-    authConfigs: [
-      ...sharedAuth.filter((auth: any) => !datasourceAuthIds.has(auth._id)),
-      ...datasourceAuth,
-    ],
-  }
-  return result
 }
 
 function containsHandlebarsBinding(value: unknown): boolean {
@@ -189,9 +153,9 @@ const _import = async (ctx: UserCtx<ImportRestQueryRequest, ImportRestQueryRespo
     // use existing datasource
     datasourceId = body.datasourceId
     if (datasourceId === WORKSPACE_API_CONFIG_ID) {
-      const { datasource } = await sdk.workspaceApis.getWithEnvVars()
+      const datasource = await sdk.workspaceApis.getRawDatasource()
       importer.prepareDatasourceConfig(datasource)
-      await sdk.workspaceApis.save((datasource.config || {}) as RestConfig)
+      await sdk.workspaceApis.save({ config: datasource.config || {}, _rev: datasource._rev })
     }
   }
 
@@ -303,7 +267,9 @@ function enrichParameters(
 }
 
 export async function preview(ctx: UserCtx<PreviewQueryRequest, PreviewQueryResponse>) {
-  const { datasource, envVars } = await getDatasource(ctx.request.body.datasourceId)
+  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(
+    ctx.request.body.datasourceId
+  )
   // preview may not have a queryId as it hasn't been saved, but if it does
   // this stops dynamic variables from calling the same query
   const queryId = ctx.request.body.queryId
@@ -467,7 +433,7 @@ async function execute(
   const db = context.getWorkspaceDB()
 
   const query = await db.get<Query>(ctx.params.queryId)
-  const { datasource, envVars } = await getDatasource(query.datasourceId)
+  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(query.datasourceId)
 
   let authConfigCtx = {}
   if (!opts.isAutomation) {
@@ -536,16 +502,7 @@ const removeDynamicVariables = async (queryId: string) => {
   const db = context.getWorkspaceDB()
   const query = await db.get<Query>(queryId)
   if (query.datasourceId === WORKSPACE_API_CONFIG_ID) {
-    const { datasource } = await sdk.workspaceApis.getWithEnvVars()
-    const dynamicVariables = datasource.config?.dynamicVariables as any[]
-    if (dynamicVariables) {
-      datasource.config!.dynamicVariables = dynamicVariables.filter(
-        (dv: any) => dv.queryId !== queryId
-      )
-      await sdk.workspaceApis.save((datasource.config || {}) as RestConfig)
-      const variablesToDelete = dynamicVariables.filter((dv: any) => dv.queryId === queryId)
-      await invalidateCachedVariable(variablesToDelete)
-    }
+    await sdk.workspaceApis.updateQueryVariables({ queryId, variables: {} })
     return
   }
 

@@ -1,16 +1,14 @@
-import { cache } from "@supertoolmake/backend-core"
+import { randomUUID } from "node:crypto"
+import { redis } from "@supertoolmake/backend-core"
 import type { Ctx } from "@supertoolmake/types"
 import type { Next } from "koa"
 import env from "../environment"
 
-const ipKey = (ip: string) => `auth:login:ip:${ip}`
+export const ipKey = (ip: string) => `auth:login:ip:attempts:${ip}`
 const failedLogins = new WeakSet<object>()
 
-export const recordIpFailure = async (ctx: Pick<Ctx, "ip">) => {
+export const recordIpFailure = (ctx: Pick<Ctx, "ip">) => {
   failedLogins.add(ctx)
-  if (ctx.ip) {
-    await cache.setExpiry(ipKey(ctx.ip), env.LOGIN_LOCKOUT_SECONDS)
-  }
 }
 
 export default async (ctx: Pick<Ctx, "ip" | "set" | "throw">, next: Next) => {
@@ -19,23 +17,22 @@ export default async (ctx: Pick<Ctx, "ip" | "set" | "throw">, next: Next) => {
     return await next()
   }
 
-  const key = ipKey(ip)
-  const count = await cache.increment(key)
-  if (count === 1) {
-    await cache.setExpiry(key, env.LOGIN_LOCKOUT_SECONDS)
-  }
-  if (count > env.LOGIN_IP_LOCKOUT_LIMIT) {
-    await cache.decrement(key)
+  const client = await redis.clients.getCacheClient()
+  const attempt = { key: ipKey(ip), id: randomUUID(), ttlSeconds: env.LOGIN_LOCKOUT_SECONDS }
+  const allowed = await client.reserveSlot({ ...attempt, limit: env.LOGIN_IP_LOCKOUT_LIMIT })
+  if (!allowed) {
     ctx.set("Retry-After", String(env.LOGIN_LOCKOUT_SECONDS))
-    console.log(`[auth] login blocked due to IP lockout ip=${ip} count=${count}`)
+    console.log(`[auth] login blocked due to IP lockout ip=${ip}`)
     return ctx.throw(429, "Too many login attempts. Try again later.")
   }
 
   try {
     return await next()
   } finally {
-    if (!failedLogins.delete(ctx)) {
-      await cache.decrement(key)
+    if (failedLogins.delete(ctx)) {
+      await client.retainSlot(attempt)
+    } else {
+      await client.releaseSlot(attempt)
     }
   }
 }

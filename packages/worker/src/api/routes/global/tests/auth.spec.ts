@@ -6,10 +6,11 @@ import { generator, mocks, structures, TestConfiguration } from "../../../../tes
 
 const sendMailMock = mocks.email.mock()
 
-import { constants } from "@supertoolmake/backend-core"
+import { constants, redis } from "@supertoolmake/backend-core"
 import nock from "nock"
 import type { Response } from "superagent"
 import { withEnv } from "../../../../environment"
+import { ipKey } from "../../../../middleware/ipLockout"
 import * as userSdk from "../../../../sdk/users"
 
 function getAuthCookie(response: Response) {
@@ -51,12 +52,10 @@ describe("/api/global/auth", () => {
   describe("password", () => {
     describe("POST /api/global/auth/:tenantId/login", () => {
       const flushIpCounters = async () => {
-        await config.doInTenant(async () => {
-          const { cache } = require("@supertoolmake/backend-core")
-          for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
-            await cache.destroy(`auth:login:ip:${ip}`)
-          }
-        })
+        const client = await redis.clients.getCacheClient()
+        for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
+          await client.delete(ipKey(ip))
+        }
       }
 
       beforeEach(flushIpCounters)

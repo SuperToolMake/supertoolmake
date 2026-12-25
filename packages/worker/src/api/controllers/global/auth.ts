@@ -107,7 +107,7 @@ export const login = async (ctx: Ctx<LoginRequest, LoginResponse>, next: Next) =
 
   const dbUser = await userSdk.db.getUserByEmail(email)
   if (dbUser && (await userSdk.db.isPreventPasswordActions(dbUser))) {
-    await recordIpFailure(ctx)
+    recordIpFailure(ctx)
     console.log(`[auth] login prevented due to sso enforcement email=${normalizeEmail(email)}`)
     ctx.throw(403, "Invalid credentials")
   }
@@ -115,7 +115,7 @@ export const login = async (ctx: Ctx<LoginRequest, LoginResponse>, next: Next) =
   return passport.authenticate("local", async (err: any, user: User, info: any) => {
     if (err || !user) {
       if (!err) {
-        await recordIpFailure(ctx)
+        recordIpFailure(ctx)
       }
       await onFailed(email)
       if (await isLocked(email)) {

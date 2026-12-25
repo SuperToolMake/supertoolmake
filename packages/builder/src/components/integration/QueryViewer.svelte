@@ -7,7 +7,7 @@ import IntegrationQueryEditor from "@/components/integration/index.svelte"
 import BindingBuilder from "@/components/integration/QueryViewerBindingBuilder.svelte"
 import { capitalise } from "@/helpers"
 import { getErrorMessage } from "@/helpers/errors"
-import { datasources, integrations, queries } from "@/stores/builder"
+import { queryDatasources, integrations, queries } from "@/stores/builder"
 import ExtraQueryConfig from "./ExtraQueryConfig.svelte"
 import QueryEditor from "./QueryEditor.svelte"
 import SchemaPanel from "./QueryViewerSidePanel/SchemaPanel.svelte"
@@ -45,7 +45,7 @@ let pagination: PaginationConfig | undefined
 
 const parseQuery = (query: Query) => {
   modified = false
-  const foundDatasource = $datasources.list.find((ds: Datasource) => ds._id === query.datasourceId)
+  const foundDatasource = $queryDatasources.byId.get(query.datasourceId)
   if (!foundDatasource) {
     return
   }

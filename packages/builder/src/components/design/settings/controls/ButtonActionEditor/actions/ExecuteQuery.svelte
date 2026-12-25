@@ -3,21 +3,16 @@ import { Checkbox, Layout, Select } from "@supertoolmake/bbui"
 import DrawerBindableInput from "@/components/common/bindings/DrawerBindableInput.svelte"
 import IntegrationQueryEditor from "@/components/integration/index.svelte"
 import BindingBuilder from "@/components/integration/QueryBindingBuilder.svelte"
-import { BUDIBASE_INTERNAL_DB_ID } from "@/constants/backend"
-import { datasources, integrations, queries } from "@/stores/builder"
+import { queryDatasources, integrations, queries } from "@/stores/builder"
 
 export let parameters
 export let bindings = []
 
-function fetchQueryDefinition(query) {
-  const source = $datasources.list.find((ds) => ds._id === query.datasourceId).source
-  return $integrations[source].query[query.queryVerb]
-}
+$: datasource = $queryDatasources.byId.get(parameters.datasourceId)
+$: availableQueries = $queries.list.filter((query) => query.datasourceId === datasource?._id)
+$: query = availableQueries.find((q) => q._id === parameters.queryId)
+$: definition = datasource && query && $integrations[datasource.source]?.query[query.queryVerb]
 
-$: query = $queries.list.find((q) => q._id === parameters.queryId)
-$: datasource = $datasources.list.find((ds) => ds._id === parameters.datasourceId)
-// Executequery must exclude budibase datasource
-$: executeQueryDatasources = $datasources.list.filter((x) => x._id !== BUDIBASE_INTERNAL_DB_ID)
 // Ensure query params exist so they can be bound
 $: {
   if (!parameters.queryParams) {
@@ -29,19 +24,24 @@ $: {
 <Layout gap="XS" noPadding>
   <Select
     label="Datasource"
-    bind:value={parameters.datasourceId}
-    options={executeQueryDatasources}
+    value={parameters.datasourceId}
+    on:change={event => {
+      if (event.detail !== parameters.datasourceId) {
+        parameters.datasourceId = event.detail
+        parameters.queryId = undefined
+        parameters.queryParams = {}
+      }
+    }}
+    options={$queryDatasources.list}
     getOptionLabel={source => source.name}
     getOptionValue={source => source._id}
   />
 
-  {#if parameters.datasourceId}
+  {#if datasource}
     <Select
       label="Query"
       bind:value={parameters.queryId}
-      options={$queries.list.filter(
-        query => query.datasourceId === datasource._id
-      )}
+      options={availableQueries}
       getOptionLabel={query => query.name}
       getOptionValue={query => query._id}
     />
@@ -49,7 +49,7 @@ $: {
       text="Do not display default notification"
       bind:value={parameters.notificationOverride}
     />
-    {#if parameters.queryId}
+    {#if query}
       <Checkbox text="Require confirmation" bind:value={parameters.confirm} />
 
       {#if parameters.confirm}
@@ -99,7 +99,7 @@ $: {
           <IntegrationQueryEditor
             height={200}
             {query}
-            schema={fetchQueryDefinition(query)}
+            schema={definition}
             editable={false}
             {datasource}
           />

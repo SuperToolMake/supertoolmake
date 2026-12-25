@@ -6,7 +6,6 @@ import type {
   QuerySchema,
   RestAuthConfig,
 } from "@supertoolmake/types"
-import { RestAuthType } from "@supertoolmake/types"
 import { cloneDeep } from "lodash"
 import { get } from "svelte/store"
 import {
@@ -287,39 +286,6 @@ export function buildAuthConfigs(
     }))
   }
   return []
-}
-
-const restAuthTypes = new Set<string>(Object.values(RestAuthType))
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null
-}
-
-const isRestAuthType = (value: unknown): value is RestAuthType => {
-  return typeof value === "string" && restAuthTypes.has(value)
-}
-
-const isRestAuthConfig = (value: unknown): value is RestAuthConfig => {
-  if (!isRecord(value)) {
-    return false
-  }
-  return typeof value._id === "string" && isRestAuthType(value.type)
-}
-
-export function getDefaultRestAuthConfig(datasource: Datasource | undefined):
-  | {
-      authConfigId: string
-      authConfigType: RestAuthType
-    }
-  | undefined {
-  const config = datasource?.config?.authConfigs?.[0]
-  if (!isRestAuthConfig(config)) {
-    return
-  }
-  return {
-    authConfigId: config._id,
-    authConfigType: config.type,
-  }
 }
 
 export function validateQuery(

@@ -31,12 +31,12 @@ function updateQuery(value) {
 }
 
 $: urlDisplay =
-  schema.urlDisplay &&
-  `${datasource.config.url}${
-    query.fields.path ? `/${query.fields.path}` : ""
-  }${query.fields.queryString ? `?${query.fields.queryString}` : ""}`
+  schema?.urlDisplay &&
+  `${datasource.config?.url || ""}${
+    datasource.config?.url && query.fields.path ? "/" : ""
+  }${query.fields.path || ""}${query.fields.queryString ? `?${query.fields.queryString}` : ""}`
 
-$: shouldDisplayJsonBox = schema.type === QueryTypes.JSON
+$: shouldDisplayJsonBox = schema?.type === QueryTypes.JSON
 </script>
 
 {#if schema}

@@ -31,6 +31,7 @@ import { sortAndFormat } from "@/helpers/data/format"
 import {
   componentStore,
   datasources,
+  queryDatasources,
   integrations,
   queries as queriesStore,
   selectedScreen,
@@ -56,17 +57,8 @@ const handleSelected = (selected) => {
   dropdownRight.hide()
 }
 
-const fetchQueryDefinition = (query) => {
-  const source = $datasources.list.find((ds) => ds._id === query.datasourceId).source
-  return $integrations[source].query[query.queryVerb]
-}
-
 const getQueryParams = (query) => {
   return $queriesStore.list.find((q) => q._id === query?._id)?.parameters || []
-}
-
-const getQueryDatasource = (query) => {
-  return $datasources.list.find((ds) => ds._id === query?.datasourceId)
 }
 
 const getSelectedIcon = (entry, datasourceList, tableList) => {
@@ -203,11 +195,10 @@ const handleCSV = async (e) => {
 }
 
 $: text = value?.label ?? "Choose an option"
-$: selectedIcon = getSelectedIcon(value, $datasources.list, $tablesStore.list)
+$: selectedIcon = getSelectedIcon(value, $queryDatasources.list, $tablesStore.list)
+$: queryDatasource = $queryDatasources.byId.get(value?.datasourceId)
 $: isSelectedRestQuery =
-  value?.type === "query" &&
-  $datasources.list.find((datasource) => datasource._id === value.datasourceId)?.source ===
-    IntegrationTypes.REST
+  value?.type === "query" && queryDatasource?.source === IntegrationTypes.REST
 $: tables = sortAndFormat.tables($tablesStore.list, $datasources.list)
 $: queries = $queriesStore.list
   .filter((q) => showAllQueries || q.queryVerb === "read" || q.readable)
@@ -297,13 +288,15 @@ $: custom = {
               bind:bindings
             />
           {/if}
-          <IntegrationQueryEditor
-            height={200}
-            query={getQueryValue(queries)}
-            schema={fetchQueryDefinition(value)}
-            datasource={getQueryDatasource(value)}
-            editable={false}
-          />
+          {#if queryDatasource}
+            <IntegrationQueryEditor
+              height={200}
+              query={getQueryValue(queries)}
+              schema={$integrations[queryDatasource.source]?.query[value.queryVerb]}
+              datasource={queryDatasource}
+              editable={false}
+            />
+          {/if}
         </Layout>
       </DrawerContent>
       </Drawer>

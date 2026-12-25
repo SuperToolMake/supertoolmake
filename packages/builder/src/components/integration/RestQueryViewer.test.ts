@@ -4,6 +4,7 @@ import {
   type Query,
   RestAuthType,
   WORKSPACE_API_CONFIG_ID,
+  type WorkspaceAPIResponse,
 } from "@supertoolmake/types"
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte"
 import { get } from "svelte/store"
@@ -13,23 +14,50 @@ import { queries } from "@/stores/builder/queries"
 import { workspaceApis } from "@/stores/builder/workspaceApis"
 import RestQueryViewer from "./RestQueryViewer.svelte"
 
-const { saveQuery, getWorkspaceAPI, saveWorkspaceAPI, updateDatasource, settings, goto } =
-  vi.hoisted(() => ({
-    getWorkspaceAPI: vi.fn(async () => ({
-      config: { authConfigs: [{ _id: "accounts", name: "Accounts", type: "basic" }] },
-    })),
-    saveWorkspaceAPI: vi.fn(async (request: { config: object }) => request),
-    updateDatasource: vi.fn(async (datasource: Datasource) => ({ datasource })),
-    saveQuery: vi.fn(async (query: Query) => ({ ...query, _id: "request", _rev: "2" })),
-    settings: vi.fn(),
-    goto: vi.fn(),
-  }))
+const {
+  saveQuery,
+  getWorkspaceAPI,
+  saveWorkspaceAPI,
+  updateQueryVariables,
+  updateDatasource,
+  settings,
+  goto,
+} = vi.hoisted(() => ({
+  getWorkspaceAPI: vi.fn(
+    async (): Promise<WorkspaceAPIResponse> => ({
+      config: {
+        authConfigs: [
+          {
+            _id: "accounts",
+            name: "Accounts",
+            type: RestAuthType.BASIC,
+            config: { username: "demo", password: "test" },
+          },
+        ],
+      },
+    })
+  ),
+  saveWorkspaceAPI: vi.fn(async (request: { config: object }) => request),
+  updateQueryVariables: vi.fn(async () => ({ config: {} })),
+  updateDatasource: vi.fn(async (datasource: Datasource) => ({ datasource })),
+  saveQuery: vi.fn(async (query: Query) => ({ ...query, _id: "request", _rev: "2" })),
+  settings: vi.fn(),
+  goto: vi.fn(),
+}))
 vi.mock("@/api", () => ({
   API: {
     saveQuery,
+    getDatasources: async () => [
+      {
+        _id: "legacy",
+        source: "REST",
+        config: { authConfigs: [{ _id: "local", name: "Local", type: "basic" }] },
+      },
+    ],
     updateDatasource,
     getWorkspaceAPI,
     saveWorkspaceAPI,
+    updateQueryVariables,
   },
 }))
 vi.mock("@/stores/bb", () => ({ bb: { settings } }))
@@ -37,24 +65,6 @@ vi.mock("svelte/transition", () => ({ fly: () => ({ duration: 0 }) }))
 vi.mock("@roxi/routify", async () => {
   const { readable } = await import("svelte/store")
   return { goto: readable(goto), params: readable({}) }
-})
-vi.mock("@/stores/builder/datasources", async () => {
-  const { writable } = await import("svelte/store")
-  const local = { _id: "local", name: "Local", type: "basic" }
-  const datasource = { _id: "legacy", source: "REST", config: { authConfigs: [local] } }
-  const store = writable({ list: [datasource] })
-  return {
-    datasources: {
-      ...store,
-      init: () => store.set({ list: [datasource] }),
-      replaceDatasource: (_id: string, updated: typeof datasource) =>
-        store.set({ list: [updated] }),
-      save: async ({ datasource: updated }: { datasource: typeof datasource }) => {
-        store.set({ list: [updated] })
-        return updated
-      },
-    },
-  }
 })
 vi.mock("@/stores/builder/integrations", async () => {
   const { readable } = await import("svelte/store")
@@ -189,7 +199,7 @@ describe("REST query authentication", () => {
   it("removes deleted credentials from the menu and clears them on the request", async () => {
     renderRequest({ ...saved, fields: { ...saved.fields, authConfigId: "accounts" } })
     await screen.findByRole("button", { name: "Auth Accounts" })
-    await workspaceApis.save({ authConfigs: [] })
+    await workspaceApis.save({ config: { authConfigs: [] } })
     await openClearedAuth()
     expect(screen.getByRole("menuitem", { name: /No auth/ })).toBeTruthy()
     expect(screen.queryByRole("menuitem", { name: /Accounts/ })).toBeNull()
@@ -205,7 +215,7 @@ describe("REST query authentication", () => {
     expect(saveQuery).not.toHaveBeenCalled()
   })
 
-  it("does not send an old datasource credential while displaying No auth", async () => {
+  it("shows and preserves an existing datasource credential on preview and rename", async () => {
     const preview = vi.spyOn(queries, "preview").mockResolvedValue({
       rows: [],
       nestedSchemaFields: {},
@@ -219,12 +229,15 @@ describe("REST query authentication", () => {
       datasourceId: "legacy",
       fields: { ...saved.fields, authConfigId: "local", authConfigType: RestAuthType.BASIC },
     })
-    await screen.findByRole("button", { name: "Auth None" })
+    await screen.findByRole("button", { name: "Auth Local" })
     await fireEvent.click(screen.getByRole("button", { name: /Send/ }))
     const [request] = preview.mock.calls[0]
-    expect(request.fields.authConfigId).toBeUndefined()
-    expect(request.fields.authConfigType).toBeUndefined()
-    expect(saveQuery).not.toHaveBeenCalled()
+    const name = screen.getByRole("textbox", { name: "Query name" })
+    await fireEvent.input(name, { target: { value: "Renamed" } })
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const auth = { authConfigId: "local", authConfigType: RestAuthType.BASIC }
+    expect(request.fields).toMatchObject(auth)
+    expect(saveQuery.mock.calls[0][0].fields).toMatchObject(auth)
     preview.mockRestore()
   })
 
@@ -237,7 +250,7 @@ describe("REST query authentication", () => {
     const name = await screen.findByRole("textbox", { name: "Query name" })
     await fireEvent.input(name, { target: { value: "Renamed" } })
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    await workspaceApis.save({ authConfigs: [] })
+    await workspaceApis.save({ config: { authConfigs: [] } })
     await openClearedAuth()
     expect(screen.queryByRole("menuitem", { name: /Accounts/ })).toBeNull()
     expect(screen.queryByRole("menuitem", { name: /Local/ })).toBeNull()
@@ -261,7 +274,7 @@ describe("REST query authentication", () => {
       ...legacy,
       config: { authConfigs: [local, copy] },
     })
-    await workspaceApis.save({ authConfigs: [] })
+    await workspaceApis.save({ config: { authConfigs: [] } })
     await openClearedAuth()
     expect(screen.queryByRole("menuitem", { name: /Accounts/ })).toBeNull()
     expect(saveQuery).toHaveBeenCalledWith({ ...saved, datasourceId: "legacy" })
@@ -273,7 +286,7 @@ describe("REST query authentication", () => {
     renderRequest({ ...saved, fields: { ...saved.fields, authConfigId: "accounts" } })
     await screen.findByRole("button", { name: "Auth Accounts" })
     saveWorkspaceAPI.mockRejectedValueOnce(new Error("Save failed"))
-    await expect(workspaceApis.save({ authConfigs: [] })).rejects.toThrow("Save failed")
+    await expect(workspaceApis.save({ config: { authConfigs: [] } })).rejects.toThrow("Save failed")
     expect(screen.getByRole("button", { name: "Auth Accounts" })).toBeTruthy()
     expect(saveQuery).not.toHaveBeenCalled()
   })
@@ -283,7 +296,7 @@ describe("REST query authentication", () => {
     renderRequest({ ...saved, fields: { ...saved.fields, authConfigId: "accounts" } })
     await screen.findByRole("button", { name: "Auth Accounts" })
     saveQuery.mockRejectedValueOnce(new Error("Save failed"))
-    await workspaceApis.save({ authConfigs: [] })
+    await workspaceApis.save({ config: { authConfigs: [] } })
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith("Error saving authentication: Save failed")
     )
@@ -299,21 +312,87 @@ describe("REST query authentication", () => {
       fields: { ...saved.fields, authConfigId: "reports", authConfigType: RestAuthType.OAUTH2 },
     })
     await screen.findByRole("button", { name: "Auth Reports (OAuth2)" })
-    await workspaceApis.save({ authConfigs: [] })
+    await workspaceApis.save({ config: { authConfigs: [] } })
     expect(screen.getByRole("button", { name: "Auth Reports (OAuth2)" })).toBeTruthy()
     expect(saveQuery).not.toHaveBeenCalled()
   })
 
-  it("clears a removed default without creating a named draft or selecting another option", async () => {
+  it("sends new requests without workspace credentials unless explicitly selected", async () => {
+    const preview = vi.spyOn(queries, "preview").mockResolvedValue({
+      rows: [],
+      schema: {},
+      nestedSchemaFields: {},
+      info: {},
+      extra: {},
+    })
     renderRequest()
-    await screen.findByRole("button", { name: "Auth Accounts" })
+    const url = await screen.findByPlaceholderText("https://example.com/endpoint")
+    await fireEvent.input(url, { target: { value: "https://example.com/sightings" } })
+    await fireEvent.blur(url)
+    await fireEvent.click(screen.getByRole("button", { name: /Send/ }))
+    expect(preview.mock.calls[0][0].fields.authConfigId).toBeUndefined()
+    expect(screen.getByRole("button", { name: "Auth None" })).toBeTruthy()
+    preview.mockRestore()
+  })
+
+  it("does not rewrite workspace settings when renaming a request", async () => {
+    renderRequest(saved)
+    const name = await screen.findByRole("textbox", { name: "Query name" })
+    await fireEvent.input(name, { target: { value: "Renamed" } })
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery).toHaveBeenCalledOnce()
+    expect(saveWorkspaceAPI).not.toHaveBeenCalled()
+    expect(updateQueryVariables).not.toHaveBeenCalled()
+  })
+
+  it("submits only the edited request variables, including the original values", async () => {
+    const original = "{{ data[0].region }}"
+    const updated = "{{ data[0].location }}"
+    getWorkspaceAPI.mockResolvedValueOnce({
+      config: {
+        authConfigs: [],
+        dynamicVariables: [
+          { queryId: "request", name: "region", value: original },
+          { queryId: "other", name: "version", value: "{{ data[0].version }}" },
+        ],
+      },
+    })
+    const preview = vi.spyOn(queries, "preview").mockResolvedValue({
+      rows: [],
+      schema: {},
+      nestedSchemaFields: {},
+      info: { code: 200 },
+      extra: {},
+    })
+    renderRequest(saved)
+    await fireEvent.click(await screen.findByRole("button", { name: /Send/ }))
+    await fireEvent.click(screen.getByRole("button", { name: "Dynamic Variables" }))
+    const field = screen.getByDisplayValue(original)
+    await fireEvent.input(field, { target: { value: updated } })
+    await fireEvent.blur(field)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(updateQueryVariables).toHaveBeenCalledWith({
+      queryId: "request",
+      variables: { region: updated },
+      originalVariables: { region: original },
+    })
+    expect(saveWorkspaceAPI).not.toHaveBeenCalled()
+    expect(saveQuery).not.toHaveBeenCalled()
+    preview.mockRestore()
+  })
+
+  it("clears a removed selection without creating a named draft or selecting another option", async () => {
+    renderRequest()
+    await chooseAuth(/Accounts/)
     await fireEvent.input(screen.getByRole("textbox", { name: "Query name" }), {
       target: { value: "New request" },
     })
     await workspaceApis.save({
-      authConfigs: [
-        { _id: "other", name: "Other", type: RestAuthType.BEARER, config: { token: "test" } },
-      ],
+      config: {
+        authConfigs: [
+          { _id: "other", name: "Other", type: RestAuthType.BEARER, config: { token: "test" } },
+        ],
+      },
     })
     await openClearedAuth()
     expect(screen.getByRole("menuitem", { name: /Other/ })).toBeTruthy()

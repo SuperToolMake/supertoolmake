@@ -9,6 +9,7 @@ import { workspaceApis } from "@/stores/builder"
 
 let config = {}
 let originalConfig = {}
+let revision
 let initialized = false
 let saving = false
 
@@ -31,7 +32,7 @@ const updateStaticVariables = (entries) => {
 const save = async () => {
   saving = true
   try {
-    await workspaceApis.save(config)
+    await workspaceApis.save({ config, _rev: revision })
     notifications.success("API settings saved successfully")
     bb.hideSettings()
   } catch (error) {
@@ -43,8 +44,9 @@ const save = async () => {
 
 onMount(async () => {
   try {
-    await workspaceApis.fetch()
-    config = cloneDeep($workspaceApis.datasource.config || {})
+    const response = await workspaceApis.fetch()
+    revision = response._rev
+    config = cloneDeep(response.config)
     originalConfig = cloneDeep(config)
     initialized = true
   } catch (error) {

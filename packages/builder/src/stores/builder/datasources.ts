@@ -11,6 +11,7 @@ import { BUDIBASE_INTERNAL_DB_ID } from "@/constants/backend"
 import { DerivedBudiStore } from "@/stores/BudiStore"
 import { queries } from "./queries"
 import { tables } from "./tables"
+import { workspaceApis } from "./workspaceApis"
 
 class TableImportError extends Error {
   errors: Record<string, string>
@@ -300,3 +301,12 @@ export class DatasourceStore extends DerivedBudiStore<
 }
 
 export const datasources = new DatasourceStore()
+
+export const queryDatasources = derived(
+  [datasources, workspaceApis],
+  ([$datasources, $workspaceApis]) => {
+    const list = [...$datasources.list, $workspaceApis.datasource]
+    const byId = new Map(list.map((source) => [source._id, source]))
+    return { list, byId }
+  }
+)

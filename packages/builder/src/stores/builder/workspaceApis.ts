@@ -1,5 +1,11 @@
-import type { Datasource, RestConfig } from "@supertoolmake/types"
-import { SourceName, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
+import {
+  type Datasource,
+  SourceName,
+  type UpdateQueryVariablesRequest,
+  type UpdateWorkspaceAPIRequest,
+  WORKSPACE_API_CONFIG_ID,
+  type WorkspaceAPIResponse,
+} from "@supertoolmake/types"
 import { writable } from "svelte/store"
 import { API } from "@/api"
 
@@ -8,44 +14,40 @@ interface WorkspaceAPIState {
   loading: boolean
 }
 
-const emptyDatasource = (): Datasource => ({
-  _id: WORKSPACE_API_CONFIG_ID,
-  type: "datasource",
-  source: SourceName.REST,
-  name: "APIs",
-  config: {},
-})
-
 const store = writable<WorkspaceAPIState>({
-  datasource: emptyDatasource(),
+  datasource: {
+    _id: WORKSPACE_API_CONFIG_ID,
+    type: "datasource",
+    source: SourceName.REST,
+    name: "APIs",
+    config: {},
+  },
   loading: false,
 })
+
+const applyResponse = (response: WorkspaceAPIResponse) => {
+  store.update((state) => ({
+    datasource: { ...state.datasource, _rev: response._rev, config: response.config },
+    loading: false,
+  }))
+  return response
+}
 
 export const workspaceApis = {
   subscribe: store.subscribe,
   async fetch() {
     store.update((state) => ({ ...state, loading: true }))
     try {
-      const response = await API.getWorkspaceAPI()
-      store.update((state) => ({
-        ...state,
-        datasource: {
-          ...state.datasource,
-          config: response.config || {},
-        },
-        loading: false,
-      }))
+      return applyResponse(await API.getWorkspaceAPI())
     } catch (error) {
       store.update((state) => ({ ...state, loading: false }))
       throw error
     }
   },
-  async save(config: RestConfig) {
-    const response = await API.saveWorkspaceAPI({ config })
-    store.update((state) => ({
-      ...state,
-      datasource: { ...state.datasource, config: response.config || {} },
-    }))
-    return response
+  async save(request: UpdateWorkspaceAPIRequest) {
+    return applyResponse(await API.saveWorkspaceAPI(request))
+  },
+  async updateQueryVariables(request: UpdateQueryVariablesRequest) {
+    return applyResponse(await API.updateQueryVariables(request))
   },
 }
