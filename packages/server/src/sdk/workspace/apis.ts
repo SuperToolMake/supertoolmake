@@ -42,8 +42,8 @@ export async function getWithEnvVars() {
 }
 
 export async function getResponse() {
-  const { datasource } = await getWithEnvVars()
-  return await datasources.removeSecretSingle(datasource)
+  const existing = await getRaw()
+  return await datasources.removeSecretSingle(asDatasource(cloneDeep(existing?.config || {})))
 }
 
 export async function save(config: RestConfig) {

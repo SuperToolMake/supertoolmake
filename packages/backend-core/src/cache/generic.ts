@@ -31,3 +31,7 @@ export const bustCache = (...args: Parameters<typeof GENERIC.bustCache>) =>
   GENERIC.bustCache(...args)
 export const increment = (...args: Parameters<typeof GENERIC.increment>) =>
   GENERIC.increment(...args)
+export const decrement = (...args: Parameters<typeof GENERIC.decrement>) =>
+  GENERIC.decrement(...args)
+export const setExpiry = (...args: Parameters<typeof GENERIC.setExpiry>) =>
+  GENERIC.setExpiry(...args)

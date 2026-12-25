@@ -170,6 +170,18 @@ export default class BaseCache {
     return count
   }
 
+  async decrement(key: string, opts = { useTenancy: true }): Promise<number> {
+    key = opts.useTenancy ? generateTenantKey(key) : key
+    const client = await this.getClient()
+    return await client.decrement(key)
+  }
+
+  async setExpiry(key: string, ttlSeconds: number, opts = { useTenancy: true }) {
+    key = opts.useTenancy ? generateTenantKey(key) : key
+    const client = await this.getClient()
+    await client.setExpiry(key, ttlSeconds)
+  }
+
   /**
    * Delete the entry if the provided value matches the stored one.
    */

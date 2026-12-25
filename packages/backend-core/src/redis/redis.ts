@@ -239,6 +239,10 @@ class RedisWrapper {
     return result
   }
 
+  async decrement(key: string): Promise<number> {
+    return await this.client.decr(this.prefixed(key))
+  }
+
   async deleteIfValue(key: string, value: any) {
     const luaScript = `
       if redis.call('GET', KEYS[1]) == ARGV[1] then
