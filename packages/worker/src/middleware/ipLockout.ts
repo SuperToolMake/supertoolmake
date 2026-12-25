@@ -27,9 +27,7 @@ export default async (ctx: Pick<Ctx, "ip" | "set" | "throw">, next: Next) => {
   if (count > env.LOGIN_IP_LOCKOUT_LIMIT) {
     await cache.decrement(key)
     ctx.set("Retry-After", String(env.LOGIN_LOCKOUT_SECONDS))
-    console.log(
-      `[auth] login blocked due to IP lockout ip=${ip} count=${count}`
-    )
+    console.log(`[auth] login blocked due to IP lockout ip=${ip} count=${count}`)
     return ctx.throw(429, "Too many login attempts. Try again later.")
   }
 

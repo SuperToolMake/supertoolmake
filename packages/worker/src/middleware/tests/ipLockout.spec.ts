@@ -49,10 +49,7 @@ describe("ipLockout middleware", () => {
     expect(count).toBe(1)
     expect(cache.decrement).toHaveBeenCalledWith(key)
     expect(cache.setExpiry).toHaveBeenCalledTimes(2)
-    expect(cache.setExpiry).toHaveBeenLastCalledWith(
-      key,
-      env.LOGIN_LOCKOUT_SECONDS
-    )
+    expect(cache.setExpiry).toHaveBeenLastCalledWith(key, env.LOGIN_LOCKOUT_SECONDS)
   })
 
   it("releases a request rejected before credential verification", async () => {
@@ -69,17 +66,16 @@ describe("ipLockout middleware", () => {
 
   it("blocks concurrent attempts above the limit before checking credentials", async () => {
     let finishAuthentication: () => void = () => {}
-    const authentication = new Promise<void>(resolve => {
+    const authentication = new Promise<void>((resolve) => {
       finishAuthentication = resolve
     })
     const next = jest.fn(async () => authentication)
-    const attempts = Array.from(
-      { length: env.LOGIN_IP_LOCKOUT_LIMIT + 1 },
-      () => ipLockout(makeCtx(), next)
+    const attempts = Array.from({ length: env.LOGIN_IP_LOCKOUT_LIMIT + 1 }, () =>
+      ipLockout(makeCtx(), next)
     )
     const results = Promise.allSettled(attempts)
 
-    await new Promise(resolve => setImmediate(resolve))
+    await new Promise((resolve) => setImmediate(resolve))
 
     expect(next).toHaveBeenCalledTimes(env.LOGIN_IP_LOCKOUT_LIMIT)
     expect(count).toBe(env.LOGIN_IP_LOCKOUT_LIMIT)
@@ -88,9 +84,7 @@ describe("ipLockout middleware", () => {
     finishAuthentication()
     const outcomes = await results
 
-    expect(
-      outcomes.filter(result => result.status === "rejected")
-    ).toHaveLength(1)
+    expect(outcomes.filter((result) => result.status === "rejected")).toHaveLength(1)
     expect(count).toBe(0)
   })
 })
