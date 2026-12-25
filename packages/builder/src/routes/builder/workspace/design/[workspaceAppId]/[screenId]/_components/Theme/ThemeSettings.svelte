@@ -1,9 +1,7 @@
 <script lang="ts">
 import {
   ActionButton,
-  Body,
   ColorPicker,
-  Icon,
   Label,
   Layout,
   notifications,
@@ -13,7 +11,6 @@ import DetailPopover from "@/components/common/DetailPopover.svelte"
 import PropertyControl from "@/components/design/settings/controls/PropertyControl.svelte"
 import { DefaultAppTheme } from "@/constants"
 import { appStore, themeStore } from "@/stores/builder"
-import AppThemeSelect from "./AppThemeSelect.svelte"
 import ButtonRoundnessSelect from "./ButtonRoundnessSelect.svelte"
 
 let popover: any
@@ -47,16 +44,7 @@ $: customTheme = $themeStore.customTheme || {}
     <ActionButton icon="palette" quiet selected={open} on:click={show} />
   </svelte:fragment>
 
-  <div class="info">
-    <Icon name="info" size="S" color="var(--spectrum-global-color-gray-600)" />
-    <Body size="S">
-      These settings apply to all screens. PDFs are always light theme.
-    </Body>
-  </div>
   <Layout noPadding gap="S">
-    <Layout noPadding gap="XS">
-      <AppThemeSelect />
-    </Layout>
     <Layout noPadding gap="XS">
       <Label>Button roundness</Label>
       <ButtonRoundnessSelect
@@ -84,18 +72,3 @@ $: customTheme = $themeStore.customTheme || {}
     />
   </Layout>
 </DetailPopover>
-
-<style>
-  .info {
-    background-color: var(--background-alt);
-    padding: 12px;
-    display: flex;
-    align-items: flex-start;
-    border-radius: 4px;
-    gap: 4px;
-  }
-  .info :global(svg) {
-    margin-right: 5px;
-    color: var(--spectrum-global-color-gray-600);
-  }
-</style>
