@@ -436,4 +436,53 @@ describe("REST query authentication", () => {
       })
     )
   })
+
+  it("saves a changed destination and its credential together", async () => {
+    renderRequest(saved)
+    const url = await screen.findByPlaceholderText("https://example.com/endpoint")
+    const path = "https://example.com/new"
+    await fireEvent.input(url, { target: { value: path } })
+    await fireEvent.blur(url)
+    await chooseAuth(/Accounts/)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls.map(([query]) => query.fields)).toEqual([
+      expect.objectContaining({ path, authConfigId: "accounts" }),
+    ])
+  })
+
+  it("keeps edits made while saving and submits them with the returned revision", async () => {
+    const pending = Promise.withResolvers<void>()
+    saveQuery.mockImplementationOnce(async (query) => {
+      await pending.promise
+      return { ...query, _id: "request", _rev: "2" }
+    })
+    renderRequest(saved)
+    const field = await screen.findByRole("textbox", { name: "Query name" })
+    const save = screen.getByRole("button", { name: "Save" })
+    await fireEvent.input(field, { target: { value: "First name" } })
+    await fireEvent.click(save)
+    await fireEvent.input(field, { target: { value: "Later edit" } })
+    pending.resolve()
+    await waitFor(() => expect(save.getAttribute("aria-busy")).toBe("false"))
+    await fireEvent.click(save)
+    expect(saveQuery.mock.calls.map(([query]) => [query.name, query._rev])).toEqual([
+      ["First name", "1"],
+      ["Later edit", "2"],
+    ])
+  })
+
+  it("saves the selected workspace header names without copying their values", async () => {
+    getWorkspaceAPI.mockResolvedValueOnce({
+      config: { defaultHeaders: { "X-Region": "west", "X-Team": "Blue" } },
+    })
+    renderRequest(saved)
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    await fireEvent.click(screen.getByRole("checkbox", { name: "X-Region" }))
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls[0][0].fields).toMatchObject({
+      headers: {},
+      workspaceHeaders: ["X-Region"],
+    })
+    expect(JSON.stringify(saveQuery.mock.calls)).not.toContain("west")
+  })
 })

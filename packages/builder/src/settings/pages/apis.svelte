@@ -17,16 +17,15 @@ const updateConfig = (updates) => {
   config = { ...config, ...updates }
 }
 
-const updateStaticVariables = (entries) => {
-  const variables = entries.reduce((result, entry) => {
+const updateEntries = ({ key, entries }) => {
+  const values = entries.reduce((result, entry) => {
     const name = `${entry?.name || ""}`.trim()
-    const value = `${entry?.value || ""}`.trim()
-    if (name || value) {
+    if (name) {
       result[name] = entry.value
     }
     return result
   }, {})
-  updateConfig({ staticVariables: variables })
+  updateConfig({ [key]: values })
 }
 
 const save = async () => {
@@ -68,12 +67,24 @@ $: hasChanges = initialized && JSON.stringify(config) !== JSON.stringify(origina
   </Layout>
 
   <Layout noPadding gap="XS">
+    <Heading size="S">Headers</Heading>
+    <Body size="S">Select these headers on individual requests to send them.</Body>
+    {#if initialized}
+      <KeyValueBuilder
+        name="header"
+        object={config.defaultHeaders || {}}
+        onChange={entries => updateEntries({ key: "defaultHeaders", entries })}
+      />
+    {/if}
+  </Layout>
+
+  <Layout noPadding gap="XS">
     <Heading size="S">Variables</Heading>
     <Body size="S">Static variables are available to every REST API query.</Body>
     {#if initialized}
       <KeyValueBuilder
         object={config.staticVariables || {}}
-        onChange={updateStaticVariables}
+        onChange={entries => updateEntries({ key: "staticVariables", entries })}
       />
     {/if}
   </Layout>

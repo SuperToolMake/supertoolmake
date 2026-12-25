@@ -1,5 +1,5 @@
 <script>
-import { Body, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
+import { Body, Checkbox, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
 import { goto as gotoStore, params } from "@roxi/routify"
 import { cloneDeep, isEqual } from "lodash/fp"
 import { onMount, tick } from "svelte"
@@ -22,6 +22,7 @@ import {
 import { capitalise } from "@/helpers"
 import restUtils, { customQueryIconColor } from "@/helpers/data/utils"
 import { datasources, integrations, queries, workspaceApis } from "@/stores/builder"
+import { helpers } from "@supertoolmake/shared-core"
 import { RestAuthType, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
 import QueryWorkspace from "./QueryWorkspace.svelte"
 import DynamicVariableModal from "./DynamicVariableModal.svelte"
@@ -54,8 +55,6 @@ let restBindings = getRestBindings()
 let nestedSchemaFields = {}
 let saving = false
 let mounted = false
-let lastSyncedQueryId
-let lastSyncedQueryName
 let originalVariables = {}
 let datasourceAuth
 
@@ -72,30 +71,6 @@ function getSelectedQuery() {
       queryVerb: "read",
     }
   )
-}
-
-const mergeSharedConfig = (legacyDatasource, sharedDatasource) => {
-  if (!legacyDatasource) {
-    return sharedDatasource
-  }
-  const { url: _sharedUrl, ...sharedConfig } = sharedDatasource.config || {}
-  const datasourceConfig = legacyDatasource.config || {}
-  return {
-    ...legacyDatasource,
-    config: {
-      ...sharedConfig,
-      ...datasourceConfig,
-      defaultHeaders: {
-        ...(sharedConfig.defaultHeaders || {}),
-        ...(datasourceConfig.defaultHeaders || {}),
-      },
-      staticVariables: {
-        ...(sharedConfig.staticVariables || {}),
-        ...(datasourceConfig.staticVariables || {}),
-      },
-      authConfigs: sharedConfig.authConfigs || [],
-    },
-  }
 }
 
 const cleanUrl = (inputUrl) =>
@@ -172,10 +147,23 @@ const saveAuth = async ({ removed = false, ...auth }) => {
     return
   }
 
+  // A credential must never be autosaved against a different destination.
+  if (
+    (editingUrl !== undefined && editingUrl !== url) ||
+    builtQuery.fields.path !== originalQuery.fields.path ||
+    builtQuery.fields.queryString !== originalQuery.fields.queryString ||
+    !isEqual(builtQuery.parameters, originalQuery.parameters)
+  ) {
+    query.fields = { ...query.fields, ...auth }
+    return
+  }
+
   saving = true
   try {
-    // Only persist auth. The editor may contain other unsaved changes.
     const stored = $queries.list.find((item) => item._id === query._id)
+    if (!stored || stored._rev !== query._rev) {
+      throw new Error("This request has changed. Reload before saving.")
+    }
     const { _rev } = await queries.save(stored.datasourceId, {
       ...stored,
       fields: { ...stored.fields, ...auth },
@@ -183,6 +171,7 @@ const saveAuth = async ({ removed = false, ...auth }) => {
     query.fields = { ...query.fields, ...auth }
     originalQuery.fields = { ...originalQuery.fields, ...auth }
     originalQuery._rev = _rev
+    query._rev = _rev
   } catch (error) {
     if (removed) {
       query.fields = { ...query.fields, ...auth }
@@ -194,19 +183,20 @@ const saveAuth = async ({ removed = false, ...auth }) => {
 }
 
 async function saveQuery(redirectIfNew = true) {
-  const toSave = builtQuery
+  const toSave = cloneDeep(builtQuery)
   const variables = cloneDeep(dynamicVariables)
   saving = true
   try {
     const saved =
       toSave._id && isEqual(toSave, originalQuery)
         ? toSave
-        : await queries.save(toSave.datasourceId, toSave)
-    const { _id } = saved
+        : await queries.save(toSave.datasourceId, { ...toSave })
+    // Only advance the saved snapshot. The editor may have changed during the request.
+    const { _id, _rev } = saved
+    query._id = _id
+    query._rev = _rev
+    originalQuery = { ...toSave, _id, _rev }
     if (!isEqual(variables, originalVariables)) {
-      // A retry after a failed variable update must reuse the saved request.
-      query._id = _id
-      query._rev = saved._rev
       if (toSave.datasourceId === WORKSPACE_API_CONFIG_ID) {
         await workspaceApis.updateQueryVariables({
           queryId: _id,
@@ -219,6 +209,7 @@ async function saveQuery(redirectIfNew = true) {
           dynamicVariables: rebuildVariables({
             queryId: _id,
             existing: legacyDatasource.config?.dynamicVariables,
+            values: variables,
           }),
         }
         await datasources.save({
@@ -230,20 +221,13 @@ async function saveQuery(redirectIfNew = true) {
     }
 
     notifications.success(`Request saved successfully`)
-    if (!queryId && redirectIfNew) {
-      isModified = false
+    await tick()
+    if (!queryId && redirectIfNew && !isModified && editingUrl === undefined) {
       workspace.preservePreview(_id)
       goto(`/builder/workspace/apis/query/[queryId]`, {
         queryId: _id,
       })
-      return { ok: true }
     }
-
-    query = getSelectedQuery()
-    query.fields.requestBody = prettifyQueryRequestBody(query, mergedBindings)
-
-    // Force rebuilding original query
-    originalQuery = null
 
     return { ok: true }
   } catch (e) {
@@ -304,19 +288,19 @@ const getDynamicVariables = (datasource, queryId, matchFn) => {
 }
 
 // convert dynamic variables object back to a list, enrich with query id
-const rebuildVariables = ({ queryId, existing = [] }) => {
-  let variables = []
-  if (dynamicVariables) {
-    variables = Object.entries(dynamicVariables).map((entry) => {
-      return {
-        name: entry[0],
-        value: entry[1],
-        queryId,
-      }
-    })
-  }
+const rebuildVariables = ({ queryId, existing = [], values }) => [
+  ...existing.filter((variable) => variable.queryId !== queryId),
+  ...Object.entries(values).map(([name, value]) => ({ name, value, queryId })),
+]
 
-  return [...existing.filter((variable) => variable.queryId !== queryId), ...variables]
+const toggleHeader = ({ name, enabled }) => {
+  const selected = new Set(query.fields.workspaceHeaders)
+  if (enabled) {
+    selected.add(name)
+  } else {
+    selected.delete(name)
+  }
+  query.fields.workspaceHeaders = [...selected]
 }
 
 const shouldShowVariables = (dynamicVariables, variablesReadOnly) => {
@@ -359,29 +343,23 @@ $: legacyDatasource =
   query?.datasourceId === WORKSPACE_API_CONFIG_ID
     ? undefined
     : $datasources.list.find((ds) => ds._id === query?.datasourceId)
-$: datasource = mergeSharedConfig(legacyDatasource, $workspaceApis.datasource)
+$: sharedConfig = $workspaceApis.datasource.config || {}
+$: datasource = {
+  ...(legacyDatasource || $workspaceApis.datasource),
+  config: helpers.mergeRestConfig({
+    workspace: sharedConfig,
+    datasource: legacyDatasource && (legacyDatasource.config || {}),
+    fields: query?.fields || {},
+  }),
+}
+$: workspaceHeaders = Object.keys(sharedConfig.defaultHeaders || {})
+$: localHeaders = new Set(
+  [
+    ...Object.keys(legacyDatasource?.config?.defaultHeaders || {}),
+    ...Object.keys(query?.fields.headers || {}),
+  ].map((name) => name.toLowerCase())
+)
 $: staticVariables = datasource?.config?.staticVariables || {}
-$: if (query?._id && query._id !== lastSyncedQueryId) {
-  lastSyncedQueryId = query._id
-  lastSyncedQueryName = query.name
-}
-$: if (mounted && queryId && $queries.list && query) {
-  const updatedQuery = $queries.list.find((q) => q._id === queryId)
-  if (updatedQuery?._rev && updatedQuery._rev !== query._rev) {
-    query._rev = updatedQuery._rev
-  }
-  if (
-    updatedQuery &&
-    lastSyncedQueryName !== undefined &&
-    updatedQuery.name !== lastSyncedQueryName &&
-    query.name === lastSyncedQueryName
-  ) {
-    query.name = updatedQuery.name
-  }
-  if (updatedQuery) {
-    lastSyncedQueryName = updatedQuery.name
-  }
-}
 
 $: customRequestBindings = toBindingsArray(requestBindings, "Binding", "Bindings")
 $: globalDynamicRequestBindings = toBindingsArray(globalDynamicBindings, "Dynamic", "Dynamic")
@@ -651,6 +629,22 @@ onMount(async () => {
         />
       {/key}
     {:else if tab === "Headers"}
+      {#if workspaceHeaders.length}
+        <Layout noPadding gap="XS">
+          <Body size="S">Workspace headers</Body>
+          {#each workspaceHeaders as name (name)}
+            {@const overridden = localHeaders.has(name.toLowerCase())}
+            <Checkbox
+              text={name}
+              value={!overridden && !!query.fields.workspaceHeaders?.includes(name)}
+              disabled={overridden}
+              helpText={overridden ? "Overridden by a local header" : undefined}
+              on:change={event => toggleHeader({ name, enabled: event.detail })}
+            />
+          {/each}
+          <Body size="S">Request headers</Body>
+        </Layout>
+      {/if}
       <KeyValueBuilder
         bind:object={query.fields.headers}
         bind:activity={enabledHeaders}

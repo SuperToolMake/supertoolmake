@@ -7,6 +7,7 @@ import {
   type Datasource,
   type DeleteQueryResponse,
   DocumentType,
+  type DynamicVariable,
   type ExecuteQueryRequest,
   type ExecuteV1QueryResponse,
   type ExecuteV2QueryResponse,
@@ -30,6 +31,7 @@ import {
   SSOProviderType,
   type UserCtx,
   WORKSPACE_API_CONFIG_ID,
+  type WorkspaceAPI,
 } from "@supertoolmake/types"
 import { cloneDeep, merge } from "lodash"
 import fetch from "node-fetch"
@@ -208,19 +210,33 @@ export async function save(ctx: UserCtx<SaveQueryRequest, SaveQueryResponse>) {
     ctx.throw(400, "Invalid query name")
   }
 
-  if (!(query._id || query._rev)) {
+  let variables: DynamicVariable[] = []
+  if (!query._id) {
     query._id = generateQueryID(query.datasourceId)
     // flag to state whether the default bindings are empty strings (old behaviour) or null
     query.nullDefaultSupport = true
   } else {
     const existingQuery = await db.get<Query>(query._id)
+    if (!query._rev || query._rev !== existingQuery._rev) {
+      ctx.throw(409, "This query has changed. Reload before saving.")
+    }
     if (existingQuery.nullDefaultSupport && query.nullDefaultSupport == null) {
       query.nullDefaultSupport = true
     }
-    query._rev = existingQuery._rev
+    if (
+      existingQuery.datasourceId === WORKSPACE_API_CONFIG_ID ||
+      existingQuery.fields.path !== undefined
+    ) {
+      const source = await db.tryGet<Datasource | WorkspaceAPI>(existingQuery.datasourceId)
+      variables = source?.config?.dynamicVariables || []
+    }
   }
   const response = await db.put(query)
   query._rev = response.rev
+  const affected = variables.filter((variable) => variable.queryId === query._id)
+  if (affected.length) {
+    await invalidateCachedVariable(affected)
+  }
 
   ctx.body = query
 }
@@ -267,9 +283,7 @@ function enrichParameters(
 }
 
 export async function preview(ctx: UserCtx<PreviewQueryRequest, PreviewQueryResponse>) {
-  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(
-    ctx.request.body.datasourceId
-  )
+  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(ctx.request.body)
   // preview may not have a queryId as it hasn't been saved, but if it does
   // this stops dynamic variables from calling the same query
   const queryId = ctx.request.body.queryId
@@ -433,7 +447,7 @@ async function execute(
   const db = context.getWorkspaceDB()
 
   const query = await db.get<Query>(ctx.params.queryId)
-  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(query.datasourceId)
+  const { datasource, envVars } = await sdk.workspaceApis.getQueryDatasource(query)
 
   let authConfigCtx = {}
   if (!opts.isAutomation) {
@@ -498,35 +512,32 @@ export async function executeV2AsAutomation(
   return execute(ctx, { rowsOnly: false, isAutomation: true })
 }
 
-const removeDynamicVariables = async (queryId: string) => {
-  const db = context.getWorkspaceDB()
-  const query = await db.get<Query>(queryId)
+const removeDynamicVariables = async (query: Query) => {
+  const queryId = query._id!
   if (query.datasourceId === WORKSPACE_API_CONFIG_ID) {
     await sdk.workspaceApis.updateQueryVariables({ queryId, variables: {} })
     return
   }
 
   const datasource = await sdk.datasources.get(query.datasourceId)
-  const dynamicVariables = datasource.config?.dynamicVariables as any[]
+  const variables: DynamicVariable[] = datasource.config?.dynamicVariables || []
+  const removed = variables.filter((variable) => variable.queryId === queryId)
+  if (!removed.length) return
 
-  if (dynamicVariables) {
-    // delete dynamic variables from the datasource
-    datasource.config!.dynamicVariables = dynamicVariables!.filter(
-      (dv: any) => dv.queryId !== queryId
-    )
-    await db.put(datasource)
-
-    // invalidate the deleted variables
-    const variablesToDelete = dynamicVariables!.filter((dv: any) => dv.queryId === queryId)
-    await invalidateCachedVariable(variablesToDelete)
+  datasource.config = {
+    ...datasource.config,
+    dynamicVariables: variables.filter((variable) => variable.queryId !== queryId),
   }
+  await context.getWorkspaceDB().put(datasource)
+  await invalidateCachedVariable(removed)
 }
 
 export async function destroy(ctx: UserCtx<void, DeleteQueryResponse>) {
   const db = context.getWorkspaceDB()
   const queryId = ctx.params.queryId as string
   assertDocumentIdType(queryId, DocumentType.QUERY)
-  await removeDynamicVariables(queryId)
-  await db.remove(ctx.params.queryId, ctx.params.revId)
+  const query = await db.get<Query>(queryId)
+  await db.remove(queryId, ctx.params.revId)
+  await removeDynamicVariables(query)
   ctx.body = { message: `Query deleted.` }
 }

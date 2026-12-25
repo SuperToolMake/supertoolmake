@@ -1,5 +1,5 @@
-import { RestAuthType, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
-import { installHttpMocking, resetHttpMocking } from "../../../../tests/jestEnv"
+import { type Query, RestAuthType, SourceName, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
+import { getPool, installHttpMocking, resetHttpMocking } from "../../../../tests/jestEnv"
 import { basicQuery } from "../../../../tests/utilities/structures"
 import * as setup from "../utilities"
 
@@ -120,5 +120,137 @@ describe("workspace API requests", () => {
     } finally {
       await resetHttpMocking()
     }
+  })
+
+  it("rejects a stale authentication save without overwriting a newer destination", async () => {
+    const api = config.api.query
+    const saved = await api.save(request)
+    const path = "https://example.com/other"
+    const latest = await api.save({ ...saved, fields: { path } })
+    await api.save(
+      { ...saved, fields: { ...saved.fields, authConfigId: "accounts" } },
+      { status: 409 }
+    )
+    expect(await api.get(saved._id!)).toMatchObject({ _rev: latest._rev, fields: { path } })
+  })
+
+  it("keeps shared variables when a stale delete fails", async () => {
+    const api = config.api.query
+    const original = await api.save(request)
+    const before = await api.updateQueryVariables({
+      body: {
+        queryId: original._id!,
+        variables: { area: "{{ data[0].area }}" },
+        originalVariables: {},
+      },
+    })
+    await api.save({ ...original, name: "Updated" })
+    await api.delete(original, { status: 409 })
+    expect(await api.getWorkspaceAPI()).toEqual(before)
+  })
+
+  describe("shared REST configuration", () => {
+    const api = config.api.query
+    const headers = { "content-type": "application/json" }
+    const consumer = {
+      ...request,
+      fields: { path: "https://example.com/stores", queryString: "region={{ region }}" },
+    }
+    let example: ReturnType<typeof getPool>
+    let producer: Query
+
+    beforeEach(async () => {
+      producer = await api.save({ ...request, name: "Regions" })
+      const settings = await api.getWorkspaceAPI()
+      await api.saveWorkspaceAPI({
+        body: {
+          _rev: settings._rev,
+          config: {
+            defaultHeaders: { "X-Region": "west" },
+            dynamicVariables: [
+              { queryId: producer._id!, name: "region", value: "{{ data[0].name }}" },
+              { queryId: producer._id!, name: "city", value: "{{ data[0].city }}" },
+            ],
+          },
+        },
+      })
+      const agent = installHttpMocking()
+      agent.enableNetConnect(/localhost|127\.0\.0\.1/)
+      example = getPool("https://example.com")
+    })
+
+    afterEach(async () => {
+      await resetHttpMocking()
+    })
+
+    it("resolves shared variables in existing REST datasources with an empty variable list", async () => {
+      const legacy = await config.api.datasource.create({
+        name: "Legacy",
+        type: "datasource",
+        source: SourceName.REST,
+        config: { dynamicVariables: [] },
+      })
+      example.intercept({ path: "/regions" }).reply(200, [{ name: "west" }], { headers })
+      example.intercept({ path: "/stores?region=west" }).reply(200, [{ store: "Oak" }], { headers })
+      const result = await api.preview({ ...consumer, datasourceId: legacy._id! })
+      expect(result.rows).toEqual([{ store: "Oak" }])
+    })
+
+    it("refreshes cached variables after the source request changes", async () => {
+      example.intercept({ path: "/regions" }).reply(200, [{ name: "west" }], { headers })
+      example.intercept({ path: "/other" }).reply(200, [{ name: "east" }], { headers })
+      example
+        .intercept({ path: "/stores?region=west" })
+        .reply(200, [{ store: "Oak" }], { headers })
+        .persist()
+      example.intercept({ path: "/stores?region=east" }).reply(200, [{ store: "Elm" }], { headers })
+      await api.preview(consumer)
+      await api.save({ ...producer, fields: { path: "https://example.com/other" } })
+      expect((await api.preview(consumer)).rows).toEqual([{ store: "Elm" }])
+    })
+
+    it("runs the source once when two uncached variables need the same response", async () => {
+      let calls = 0
+      example
+        .intercept({ path: "/regions" })
+        .reply(
+          200,
+          () => {
+            calls++
+            return JSON.stringify([{ name: "west", city: "Bath" }])
+          },
+          { headers }
+        )
+        .persist()
+      example
+        .intercept({ path: "/stores?region=west&city=Bath" })
+        .reply(200, [{ store: "Oak" }], { headers })
+      const result = await api.preview({
+        ...consumer,
+        fields: { ...consumer.fields, queryString: "region={{ region }}&city={{ city }}" },
+      })
+      expect({ calls, rows: result.rows }).toEqual({ calls: 1, rows: [{ store: "Oak" }] })
+    })
+
+    it("sends only the workspace headers selected on a request", async () => {
+      example
+        .intercept({ path: "/regions" })
+        .reply(
+          200,
+          ({ headers: sent }) => {
+            const region = new Headers(sent).get("X-Region")
+            return JSON.stringify([{ region }])
+          },
+          { headers }
+        )
+        .persist()
+      const plain = await api.preview(request)
+      const selected = await api.save({
+        ...producer,
+        fields: { ...producer.fields, workspaceHeaders: ["X-Region"] },
+      })
+      const enabled = await api.execute(selected._id!)
+      expect([plain.rows, enabled.data]).toEqual([[{ region: null }], [{ region: "west" }]])
+    })
   })
 })

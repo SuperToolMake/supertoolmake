@@ -1,7 +1,9 @@
 import { context, HTTPError } from "@supertoolmake/backend-core"
+import { helpers } from "@supertoolmake/shared-core"
 import { processObjectSync } from "@supertoolmake/string-templates"
 import {
   type Datasource,
+  type Query,
   type RestConfig,
   SourceName,
   type UpdateWorkspaceAPIRequest,
@@ -42,38 +44,25 @@ export async function getWithEnvVars() {
   }
 }
 
-export const getQueryDatasource = async (datasourceId: string) => {
-  if (datasourceId === WORKSPACE_API_CONFIG_ID) {
-    return await getWithEnvVars()
-  }
-  const result = await datasources.getWithEnvVars(datasourceId)
-  if (result.datasource.source !== SourceName.REST) {
-    return result
+export const getQueryDatasource = async ({
+  datasourceId,
+  fields,
+}: Pick<Query, "datasourceId" | "fields">) => {
+  const local =
+    datasourceId === WORKSPACE_API_CONFIG_ID
+      ? undefined
+      : await datasources.getWithEnvVars(datasourceId)
+  if (local && local.datasource.source !== SourceName.REST) {
+    return local
   }
 
   const shared = await getWithEnvVars()
-  const datasourceConfig: RestConfig = result.datasource.config || {}
-  const { url: _sharedUrl, ...sharedConfig }: RestConfig = shared.datasource.config || {}
-  const sharedAuth = sharedConfig.authConfigs || []
-  const datasourceAuth = datasourceConfig.authConfigs || []
-  const datasourceAuthIds = new Set(datasourceAuth.map((auth) => auth._id))
-
-  result.datasource.config = {
-    ...sharedConfig,
-    ...datasourceConfig,
-    defaultHeaders: {
-      ...(sharedConfig.defaultHeaders || {}),
-      ...(datasourceConfig.defaultHeaders || {}),
-    },
-    staticVariables: {
-      ...(sharedConfig.staticVariables || {}),
-      ...(datasourceConfig.staticVariables || {}),
-    },
-    authConfigs: [
-      ...sharedAuth.filter((auth) => !datasourceAuthIds.has(auth._id)),
-      ...datasourceAuth,
-    ],
-  }
+  const result = local ?? shared
+  result.datasource.config = helpers.mergeRestConfig({
+    workspace: shared.datasource.config || {},
+    datasource: local && (local.datasource.config || {}),
+    fields,
+  })
   return result
 }
 

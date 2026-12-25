@@ -44,6 +44,13 @@ let nestedSchemaFields: Record<string, Record<string, string | QuerySchema>> = {
 let pagination: PaginationConfig | undefined
 
 const parseQuery = (query: Query) => {
+  if (
+    query._id &&
+    query._id === newQuery?._id &&
+    (saving || modified || query._rev === newQuery._rev)
+  ) {
+    return
+  }
   modified = false
   const foundDatasource = $queryDatasources.byId.get(query.datasourceId)
   if (!foundDatasource) {
@@ -102,23 +109,24 @@ const handleResult = (response: PreviewQueryResponse) => {
 async function saveQuery() {
   try {
     saving = true
-    const isNew = !newQuery._id
-    const response = await queries.save(newQuery.datasourceId, {
-      ...newQuery,
-      schema,
-      nestedSchemaFields,
+    const submitted = cloneDeep(newQuery)
+    const submittedSchema = cloneDeep(schema)
+    const response = await queries.save(submitted.datasourceId, {
+      ...submitted,
+      schema: submittedSchema,
+      nestedSchemaFields: cloneDeep(nestedSchemaFields),
     })
 
-    if (response?._id) {
-      newQuery._id = response._id
-    }
-    queryHash = JSON.stringify(newQuery)
-    schemaHash = JSON.stringify(schema)
-    modified = false
+    const { _id, _rev } = response
+    newQuery._id = _id
+    newQuery._rev = _rev
+    queryHash = JSON.stringify({ ...submitted, _id, _rev })
+    schemaHash = JSON.stringify(submittedSchema)
+    checkIsModified(newQuery)
     notifications.success("Query saved successfully")
-    if (isNew && response?._id) {
-      workspace.preservePreview(response._id)
-      goto("../../../[queryId]", { queryId: response._id })
+    if (!query._id && _id && !modified) {
+      workspace.preservePreview(_id)
+      goto("../../../[queryId]", { queryId: _id })
     }
   } catch (error) {
     notifications.error(getErrorMessage(error) || "Error saving query")

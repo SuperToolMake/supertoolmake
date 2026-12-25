@@ -81,6 +81,7 @@ export interface RestQueryFields {
   rawPath?: string
   queryString?: string
   headers?: { [key: string]: any }
+  workspaceHeaders?: string[]
   disabledHeaders?: { [key: string]: any }
   requestBody?: any
   bodyType?: BodyType

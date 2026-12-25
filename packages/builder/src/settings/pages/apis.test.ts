@@ -15,6 +15,7 @@ vi.mock("@/stores/builder", async () => {
         _rev: "1",
         config: {
           staticVariables: { region: "west" },
+          defaultHeaders: { "X-Region": "west-region" },
           authConfigs: [
             { _id: "accounts", name: "Accounts", type: "bearer", config: { token: "test" } },
           ],
@@ -91,7 +92,11 @@ describe("API settings", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(save).toHaveBeenCalledWith({
       _rev: "1",
-      config: { authConfigs: [], staticVariables: { region: "west" } },
+      config: {
+        authConfigs: [],
+        defaultHeaders: { "X-Region": "west-region" },
+        staticVariables: { region: "west" },
+      },
     })
   })
 
@@ -105,5 +110,16 @@ describe("API settings", () => {
     await saveChanges()
     expect(save).toHaveBeenCalledOnce()
     expect(hideSettings).not.toHaveBeenCalled()
+  })
+
+  it("saves workspace header edits without changing static variables", async () => {
+    const value = await screen.findByDisplayValue("west-region")
+    await fireEvent.input(value, { target: { value: "east-region" } })
+    await fireEvent.blur(value)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(save.mock.calls[0][0].config).toMatchObject({
+      defaultHeaders: { "X-Region": "east-region" },
+      staticVariables: { region: "west" },
+    })
   })
 })
