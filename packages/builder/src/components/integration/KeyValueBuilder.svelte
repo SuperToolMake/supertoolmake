@@ -19,6 +19,7 @@ export let activity: Record<string, boolean> = {}
 export let readOnly: boolean = false
 export let noAddButton: boolean = false
 export let name: string = ""
+export let compact = false
 export let headings: boolean = false
 export let options: O[] | undefined = undefined
 export let toggle: boolean = false
@@ -43,26 +44,14 @@ let fields = Object.entries(object || {}).map(([name, value]) => ({
   name,
   value,
 }))
-let fieldActivity = buildFieldActivity(activity)
+let fieldActivity = fields.map(({ name }) => activity?.[name])
 const isLocked = (name?: string) => (name ? lockedKeySet.has(name) : false)
 
-function buildFieldActivity(obj: Record<string, boolean>) {
-  if (!obj || typeof obj !== "object") {
-    return []
-  }
-  const array: boolean[] = Array(fields.length)
-  for (let [key, value] of Object.entries(obj)) {
-    const field = fields.find((el) => el.name === key)
-    if (field) {
-      const idx = fields.indexOf(field)
-      array[idx] = idx !== -1 ? value : true
-    }
-  }
-  return array
-}
+let addedField: (typeof fields)[number] | undefined
 
 export function addEntry() {
-  fields = [...fields, { name: "", value: "" }]
+  addedField = { name: "", value: "" }
+  fields = [...fields, addedField]
   fieldActivity = [...fieldActivity, true]
   changed()
 }
@@ -113,9 +102,9 @@ $: object = Object.entries(fullObject).reduce<Record<string, unknown>>((acc, [ke
 </script>
 
 <!-- Builds Objects with Key Value Pairs. Useful for building things like Request Headers. -->
-{#if Object.keys(fullObject || {}).length > 0}
+{#if fields.length}
   {#if headings}
-    <div class="container" class:container-active={toggle}>
+    <div class="container headings" class:compact class:container-active={toggle}>
       <Label {tooltip}>{keyHeading || keyPlaceholder}</Label>
       <Label>{valueHeading || valuePlaceholder}</Label>
       {#if toggle}
@@ -125,12 +114,13 @@ $: object = Object.entries(fullObject).reduce<Record<string, unknown>>((acc, [ke
   {/if}
   <div
     class="container"
+    class:compact
     class:container-active={toggle}
     class:container-menu={showMenu}
     class:readOnly
     class:readOnly-menu={readOnly && showMenu}
   >
-    {#each fields as field, idx}
+    {#each fields as field, idx (field)}
       {#if keyBindings}
         <DrawerBindableInput
           {bindings}
@@ -148,6 +138,8 @@ $: object = Object.entries(fullObject).reduce<Record<string, unknown>>((acc, [ke
       {:else}
         <Input
           readonly={readOnly || isLocked(field.name)}
+          autofocus={compact && field === addedField}
+          on:focus={() => addedField = undefined}
           bind:value={field.name}
           on:blur={changed}
         />
@@ -234,6 +226,15 @@ $: object = Object.entries(fullObject).reduce<Record<string, unknown>>((acc, [ke
   }
   .container-active {
     grid-template-columns: 1fr 1fr 50px 20px;
+  }
+  .compact {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 50px 20px;
+    gap: 6px 10px;
+    margin-bottom: 6px;
+  }
+  .compact:not(.headings) {
+    min-height: 36px;
+    overflow-y: auto;
   }
   .container-menu {
     grid-template-columns: 1fr 1fr 20px 20px;

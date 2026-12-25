@@ -1,12 +1,13 @@
 import { Context, notifications } from "@supertoolmake/bbui"
 import {
   type Datasource,
+  type PreviewQueryResponse,
   type Query,
   RestAuthType,
   WORKSPACE_API_CONFIG_ID,
   type WorkspaceAPIResponse,
 } from "@supertoolmake/types"
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte"
 import { get } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { datasources } from "@/stores/builder/datasources"
@@ -61,7 +62,10 @@ vi.mock("@/api", () => ({
   },
 }))
 vi.mock("@/stores/bb", () => ({ bb: { settings } }))
-vi.mock("svelte/transition", () => ({ fly: () => ({ duration: 0 }) }))
+vi.mock("svelte/transition", () => ({
+  fly: () => ({ duration: 0 }),
+  fade: () => ({ duration: 0 }),
+}))
 vi.mock("@roxi/routify", async () => {
   const { readable } = await import("svelte/store")
   return { goto: readable(goto), params: readable({}) }
@@ -104,7 +108,6 @@ vi.mock(
 )
 vi.mock("./AccessLevelSelect.svelte", () => import("../common/tests/MockSelect.svelte"))
 vi.mock("./ConnectedQueryScreens.svelte", () => import("../common/tests/MockIcon.svelte"))
-vi.mock("./DynamicVariableModal.svelte", () => import("../common/tests/MockIcon.svelte"))
 
 const saved: Query = {
   _id: "request",
@@ -121,11 +124,24 @@ const saved: Query = {
 
 const renderRequest = (query?: Query) => {
   queries.set({ list: query ? [query] : [], selectedQueryId: query?._id ?? null })
+  const target = document.createElement("div")
+  target.className = "modal-container"
   render(RestQueryViewer, {
+    target: document.body.appendChild(target),
     context: new Map([[Context.PopoverRoot, "body"]]),
     props: { queryId: query?._id },
   })
 }
+
+const mockPreview = (response: Partial<PreviewQueryResponse> = {}) =>
+  vi.spyOn(queries, "preview").mockResolvedValue({
+    rows: [],
+    schema: {},
+    nestedSchemaFields: {},
+    info: {},
+    extra: {},
+    ...response,
+  })
 
 const chooseAuth = async (name: RegExp) => {
   await fireEvent.click(await screen.findByRole("button", { name: /^Auth/ }))
@@ -150,60 +166,94 @@ describe("REST query authentication", () => {
     expect(saveQuery).not.toHaveBeenCalled()
   })
 
-  it("saves the selected configuration without leaving a pending edit", async () => {
+  it("uses the selected authentication for Send without changing the saved request", async () => {
+    const preview = mockPreview()
     renderRequest(saved)
     await chooseAuth(/Reports/)
-    expect(saveQuery).toHaveBeenCalledWith({
-      ...saved,
-      fields: { ...saved.fields, authConfigId: "reports", authConfigType: RestAuthType.OAUTH2 },
+    await fireEvent.click(screen.getByRole("button", { name: /Send/ }))
+    await screen.findByRole("button", { name: /Send/ })
+    expect(preview.mock.calls[0][0].fields).toMatchObject({
+      authConfigId: "reports",
+      authConfigType: RestAuthType.OAUTH2,
     })
+    expect(saveQuery).not.toHaveBeenCalled()
+    expect(get(queries).selected?.fields.authConfigId).toBeUndefined()
     const button = screen.getByRole("button", { name: "Auth Reports (OAuth2)" })
     expect(button.querySelector(".ph-lock.ph-fill")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false)
+    preview.mockRestore()
   })
 
-  it("keeps the new selection if the user switches requests during autosave", async () => {
+  it("keeps the new selection if the user switches requests during a save", async () => {
     renderRequest(saved)
     saveQuery.mockImplementationOnce(async (query) => {
       queries.select("another-request")
       return { ...query, _id: "request", _rev: "2" }
     })
     await chooseAuth(/Reports/)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(get(queries).selectedQueryId).toBe("another-request")
   })
 
-  it("saves only auth and keeps unrelated edits in the editor", async () => {
+  it("saves authentication and other edits together on Save", async () => {
     renderRequest(saved)
     const name = await screen.findByRole("textbox", { name: "Query name" })
     await fireEvent.input(name, { target: { value: "Draft name" } })
     await chooseAuth(/Accounts/)
-    expect(saveQuery).toHaveBeenCalledWith({
-      ...saved,
-      fields: { ...saved.fields, authConfigId: "accounts" },
+    const save = screen.getByRole("button", { name: "Save" })
+    await fireEvent.click(save)
+    expect(saveQuery).toHaveBeenCalledOnce()
+    expect(saveQuery.mock.calls[0][0]).toMatchObject({
+      name: "Draft name",
+      fields: { authConfigId: "accounts" },
     })
-    expect(screen.getByDisplayValue("Draft name")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false)
+    expect(save.hasAttribute("disabled")).toBe(true)
   })
 
-  it("saves No auth and clears the OAuth2 type", async () => {
+  it("removes both OAuth2 fields only on Save when choosing No auth", async () => {
     renderRequest({
       ...saved,
       fields: { ...saved.fields, authConfigId: "reports", authConfigType: RestAuthType.OAUTH2 },
     })
     await chooseAuth(/No auth/)
-    expect(saveQuery).toHaveBeenCalledWith(saved)
+    expect(saveQuery).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const { fields } = saveQuery.mock.calls[0][0]
+    expect(fields).not.toHaveProperty("authConfigId")
+    expect(fields).not.toHaveProperty("authConfigType")
     const button = screen.getByRole("button", { name: "Auth None" })
     expect(button.querySelector(".ph-lock-open")).toBeTruthy()
   })
 
-  it("removes deleted credentials from the menu and clears them on the request", async () => {
+  it("discards a pending authentication change when returning to No auth", async () => {
+    renderRequest(saved)
+    await chooseAuth(/Reports/)
+    await chooseAuth(/No auth/)
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
+    expect(saveQuery).not.toHaveBeenCalled()
+  })
+
+  it("allows restoring the saved datasource credential before saving", async () => {
+    renderRequest({
+      ...saved,
+      datasourceId: "legacy",
+      fields: { ...saved.fields, authConfigId: "local", authConfigType: RestAuthType.BASIC },
+    })
+    await chooseAuth(/Reports/)
+    await chooseAuth(/Local/)
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true)
+    expect(saveQuery).not.toHaveBeenCalled()
+  })
+
+  it("clears a deleted configuration in the editor without saving the request", async () => {
     renderRequest({ ...saved, fields: { ...saved.fields, authConfigId: "accounts" } })
     await screen.findByRole("button", { name: "Auth Accounts" })
     await workspaceApis.save({ config: { authConfigs: [] } })
     await openClearedAuth()
     expect(screen.getByRole("menuitem", { name: /No auth/ })).toBeTruthy()
     expect(screen.queryByRole("menuitem", { name: /Accounts/ })).toBeNull()
-    expect(saveQuery).toHaveBeenCalledWith(saved)
+    expect(saveQuery).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false)
   })
 
   it("excludes stale datasource credentials when API settings are already empty on load", async () => {
@@ -216,13 +266,7 @@ describe("REST query authentication", () => {
   })
 
   it("shows and preserves an existing datasource credential on preview and rename", async () => {
-    const preview = vi.spyOn(queries, "preview").mockResolvedValue({
-      rows: [],
-      nestedSchemaFields: {},
-      schema: {},
-      info: {},
-      extra: {},
-    })
+    const preview = mockPreview()
     getWorkspaceAPI.mockResolvedValueOnce({ config: { authConfigs: [] } })
     renderRequest({
       ...saved,
@@ -277,7 +321,10 @@ describe("REST query authentication", () => {
     await workspaceApis.save({ config: { authConfigs: [] } })
     await openClearedAuth()
     expect(screen.queryByRole("menuitem", { name: /Accounts/ })).toBeNull()
-    expect(saveQuery).toHaveBeenCalledWith({ ...saved, datasourceId: "legacy" })
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery).toHaveBeenCalledOnce()
+    expect(saveQuery.mock.calls[0][0].datasourceId).toBe("legacy")
+    expect(saveQuery.mock.calls[0][0].fields.authConfigId).toBeUndefined()
     expect(get(datasources).list[0].config?.authConfigs).toEqual([local, copy])
     expect(updateDatasource).not.toHaveBeenCalled()
   })
@@ -297,9 +344,8 @@ describe("REST query authentication", () => {
     await screen.findByRole("button", { name: "Auth Accounts" })
     saveQuery.mockRejectedValueOnce(new Error("Save failed"))
     await workspaceApis.save({ config: { authConfigs: [] } })
-    await waitFor(() =>
-      expect(error).toHaveBeenCalledWith("Error saving authentication: Save failed")
-    )
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(error).toHaveBeenCalledWith("Error saving query: Save failed"))
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(saveQuery).toHaveBeenCalledTimes(2)
     expect(get(queries).selected?.fields.authConfigId).toBeUndefined()
@@ -318,13 +364,7 @@ describe("REST query authentication", () => {
   })
 
   it("sends new requests without workspace credentials unless explicitly selected", async () => {
-    const preview = vi.spyOn(queries, "preview").mockResolvedValue({
-      rows: [],
-      schema: {},
-      nestedSchemaFields: {},
-      info: {},
-      extra: {},
-    })
+    const preview = mockPreview()
     renderRequest()
     const url = await screen.findByPlaceholderText("https://example.com/endpoint")
     await fireEvent.input(url, { target: { value: "https://example.com/sightings" } })
@@ -345,6 +385,40 @@ describe("REST query authentication", () => {
     expect(updateQueryVariables).not.toHaveBeenCalled()
   })
 
+  it("keeps authentication pending when adding a dynamic variable from a response", async () => {
+    const preview = mockPreview({ info: { code: 200 }, extra: { headers: { Region: "west" } } })
+    renderRequest(saved)
+    await chooseAuth(/Accounts/)
+    await fireEvent.click(screen.getByRole("button", { name: /Send/ }))
+    const results = within(screen.getByRole("region", { name: "Query results" }))
+    await fireEvent.click(await results.findByRole("button", { name: "Headers" }))
+    const openVariableDialog = async () => {
+      await fireEvent.click(results.getByLabelText("dots-three"))
+      await fireEvent.click(screen.getByRole("menuitem", { name: "Create dynamic variable" }))
+      return within(await screen.findByRole("dialog"))
+    }
+    const modal = await openVariableDialog()
+    await fireEvent.input(modal.getByRole("textbox"), { target: { value: "location" } })
+    await fireEvent.click(modal.getByRole("button", { name: "Done" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    const duplicate = await openVariableDialog()
+    await fireEvent.input(duplicate.getByRole("textbox"), { target: { value: "LOCATION" } })
+    expect(duplicate.getByRole("button", { name: "Done" }).classList.contains("is-disabled")).toBe(
+      true
+    )
+    await fireEvent.keyDown(document, { key: "Escape" })
+    expect(saveQuery).not.toHaveBeenCalled()
+    expect(updateQueryVariables).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls[0][0].fields.authConfigId).toBe("accounts")
+    expect(updateQueryVariables).toHaveBeenCalledWith({
+      queryId: "request",
+      variables: { location: "{{ info.headers.[Region] }}" },
+      originalVariables: {},
+    })
+    preview.mockRestore()
+  })
+
   it("submits only the edited request variables, including the original values", async () => {
     const original = "{{ data[0].region }}"
     const updated = "{{ data[0].location }}"
@@ -357,13 +431,7 @@ describe("REST query authentication", () => {
         ],
       },
     })
-    const preview = vi.spyOn(queries, "preview").mockResolvedValue({
-      rows: [],
-      schema: {},
-      nestedSchemaFields: {},
-      info: { code: 200 },
-      extra: {},
-    })
+    const preview = mockPreview({ info: { code: 200 } })
     renderRequest(saved)
     await fireEvent.click(await screen.findByRole("button", { name: /Send/ }))
     await fireEvent.click(screen.getByRole("button", { name: "Dynamic Variables" }))
@@ -399,13 +467,17 @@ describe("REST query authentication", () => {
     expect(saveQuery).not.toHaveBeenCalled()
   })
 
-  it("keeps the previous selection when the save fails", async () => {
+  it("keeps the chosen authentication pending if the request fails to save", async () => {
     const error = vi.spyOn(notifications, "error")
     saveQuery.mockRejectedValueOnce(new Error("Save failed"))
     renderRequest(saved)
     await chooseAuth(/Reports/)
-    expect(screen.getByRole("button", { name: "Auth None" })).toBeTruthy()
-    expect(error).toHaveBeenCalledWith("Error saving authentication: Save failed")
+    const save = screen.getByRole("button", { name: "Save" })
+    await fireEvent.click(save)
+    expect(screen.getByRole("button", { name: "Auth Reports (OAuth2)" })).toBeTruthy()
+    expect(get(queries).selected?.fields.authConfigId).toBeUndefined()
+    expect(save.hasAttribute("disabled")).toBe(false)
+    expect(error).toHaveBeenCalledWith("Error saving query: Save failed")
     error.mockRestore()
   })
 
@@ -416,11 +488,13 @@ describe("REST query authentication", () => {
     expect(screen.getByRole("button", { name: "Auth Reports (OAuth2)" })).toBeTruthy()
   })
 
-  it("uses the first save flow for a named draft", async () => {
+  it("waits for Save before creating a named draft with authentication", async () => {
     renderRequest()
     const name = await screen.findByRole("textbox", { name: "Query name" })
     await fireEvent.input(name, { target: { value: "New request" } })
     await chooseAuth(/Reports/)
+    expect(saveQuery).not.toHaveBeenCalled()
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(saveQuery).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "New request",
@@ -477,12 +551,130 @@ describe("REST query authentication", () => {
     })
     renderRequest(saved)
     await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
-    await fireEvent.click(screen.getByRole("checkbox", { name: "X-Region" }))
+    await fireEvent.click(screen.getByRole("button", { name: /Workspace headers/ }))
+    await fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "X-Region" }))
     await fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(saveQuery.mock.calls[0][0].fields).toMatchObject({
       headers: {},
       workspaceHeaders: ["X-Region"],
     })
     expect(JSON.stringify(saveQuery.mock.calls)).not.toContain("west")
+  })
+
+  it("opens API settings from an empty workspace header menu without saving the request", async () => {
+    renderRequest(saved)
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    await fireEvent.click(screen.getByRole("button", { name: "Workspace headers 0" }))
+    await fireEvent.click(screen.getByRole("menuitem", { name: /Manage workspace headers/ }))
+    expect(settings).toHaveBeenCalledWith("/apis/config")
+    expect(saveQuery).not.toHaveBeenCalled()
+  })
+
+  it("opens the workspace header menu by pointer without highlighting the first option", async () => {
+    getWorkspaceAPI.mockResolvedValueOnce({ config: { defaultHeaders: { "X-Region": "west" } } })
+    renderRequest(saved)
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    await fireEvent.click(screen.getByRole("button", { name: "Workspace headers 0" }), {
+      detail: 1,
+    })
+    const option = screen.getByRole("menuitemcheckbox", { name: "X-Region", checked: false })
+    expect(document.activeElement).not.toBe(option)
+    await fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" })
+    expect(document.activeElement).toBe(option)
+  })
+
+  it("offers newly configured headers without losing pending selections", async () => {
+    getWorkspaceAPI.mockResolvedValueOnce({ config: { defaultHeaders: { "X-Team": "Blue" } } })
+    renderRequest(saved)
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    const trigger = screen.getByRole("button", { name: /Workspace headers/ })
+    await fireEvent.click(trigger)
+    await fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "X-Team" }))
+    await fireEvent.click(screen.getByRole("menuitem", { name: /Manage workspace headers/ }))
+    await workspaceApis.save({
+      config: { defaultHeaders: { "X-Team": "Blue", "X-Region": "west" } },
+    })
+    await fireEvent.click(trigger)
+    await fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" })
+    await fireEvent.keyDown(document.activeElement!, { key: " " })
+    await fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls.map(([query]) => query.fields.workspaceHeaders)).toEqual([
+      ["X-Team", "X-Region"],
+    ])
+  })
+
+  it("selects multiple workspace headers in one menu and excludes local overrides", async () => {
+    const defaults = Object.fromEntries(
+      Array.from({ length: 120 }, (_, i) => [`X-Shared-${i}`, "value"])
+    )
+    getWorkspaceAPI.mockResolvedValueOnce({ config: { defaultHeaders: defaults } })
+    renderRequest({
+      ...saved,
+      fields: {
+        ...saved.fields,
+        headers: { "x-shared-2": "local" },
+        workspaceHeaders: ["X-Shared-1"],
+      },
+    })
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    const trigger = screen.getByRole("button", { name: "Workspace headers 1" })
+    await fireEvent.click(trigger)
+    const menu = within(screen.getByRole("menu"))
+    expect(menu.queryByRole("searchbox")).toBeNull()
+    expect(menu.queryByText(/^(All|Selected)\b/)).toBeNull()
+    const overridden = menu.getByRole("menuitemcheckbox", { name: "X-Shared-2 Overridden locally" })
+    expect(overridden.getAttribute("aria-disabled")).toBe("true")
+    await fireEvent.click(overridden)
+    await fireEvent.click(menu.getByRole("menuitemcheckbox", { name: "X-Shared-119" }))
+    await fireEvent.click(menu.getByRole("menuitemcheckbox", { name: "X-Shared-3" }))
+    await fireEvent.click(menu.getByRole("menuitemcheckbox", { name: "X-Shared-1" }))
+    const checked = menu.getAllByRole("menuitemcheckbox", { checked: true })
+    expect(checked.map((item) => item.textContent?.trim())).toEqual(["X-Shared-3", "X-Shared-119"])
+    expect(trigger.textContent?.trim()).toMatch(/^Workspace headers\s+2$/)
+    await fireEvent.keyDown(checked[0], { key: "Escape" })
+    expect(document.activeElement).toBe(trigger)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls[0][0].fields.workspaceHeaders).toEqual([
+      "X-Shared-119",
+      "X-Shared-3",
+    ])
+  })
+
+  it("keeps request headers and their toggles directly editable", async () => {
+    renderRequest({
+      ...saved,
+      fields: {
+        ...saved.fields,
+        headers: { "X-Keep": "original", "X-Region": "west", "X-Last": "last" },
+        disabledHeaders: { "X-Keep": true },
+      },
+    })
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    const name = screen.getByDisplayValue("X-Region")
+    await fireEvent.input(name, { target: { value: "X-Area" } })
+    await fireEvent.blur(name)
+    const value = screen.getByDisplayValue("west")
+    await fireEvent.input(value, { target: { value: "east" } })
+    await fireEvent.blur(value)
+    await fireEvent.click(screen.getAllByRole("checkbox")[1])
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls[0][0].fields).toMatchObject({
+      headers: { "X-Keep": "original", "X-Area": "east", "X-Last": "last" },
+      disabledHeaders: { "X-Keep": true, "X-Area": true, "X-Last": false },
+    })
+  })
+
+  it("focuses the new request header when adding a row", async () => {
+    renderRequest({ ...saved, fields: { ...saved.fields, headers: { "X-Team": "Blue" } } })
+    await fireEvent.click(await screen.findByRole("button", { name: "Headers" }))
+    const headers = within(screen.getByRole("region", { name: "Request headers" }))
+    await fireEvent.click(headers.getByRole("button", { name: /Add request header/ }))
+    const name = document.activeElement!
+    await fireEvent.input(name, { target: { value: "X-Region" } })
+    await fireEvent.blur(name)
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(saveQuery.mock.calls[0][0].fields.headers).toEqual({ "X-Team": "Blue", "X-Region": "" })
   })
 })

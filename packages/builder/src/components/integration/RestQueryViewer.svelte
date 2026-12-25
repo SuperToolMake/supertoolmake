@@ -1,5 +1,5 @@
 <script>
-import { Body, Checkbox, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
+import { Body, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
 import { goto as gotoStore, params } from "@roxi/routify"
 import { cloneDeep, isEqual } from "lodash/fp"
 import { onMount, tick } from "svelte"
@@ -34,6 +34,7 @@ import {
 } from "./query"
 import RestBodyInput from "./RestBodyInput.svelte"
 import AuthPicker from "./rest/AuthPicker.svelte"
+import WorkspaceHeaders from "./rest/WorkspaceHeaders.svelte"
 
 $: goto = $gotoStore
 $params
@@ -137,52 +138,17 @@ function onUpdateBody(requestBody) {
   }
 }
 
-const saveAuth = async ({ removed = false, ...auth }) => {
-  if (!query._id) {
-    query.fields = { ...query.fields, ...auth }
-    if (!removed && query.name?.trim()) {
-      await tick()
-      await saveQuery()
-    }
-    return
+const setAuth = ({ authConfigId, authConfigType }) => {
+  const fields = { ...query.fields, authConfigId, authConfigType }
+  if (authConfigId === originalQuery.fields.authConfigId) {
+    fields.authConfigType = originalQuery.fields.authConfigType
   }
-
-  // A credential must never be autosaved against a different destination.
-  if (
-    (editingUrl !== undefined && editingUrl !== url) ||
-    builtQuery.fields.path !== originalQuery.fields.path ||
-    builtQuery.fields.queryString !== originalQuery.fields.queryString ||
-    !isEqual(builtQuery.parameters, originalQuery.parameters)
-  ) {
-    query.fields = { ...query.fields, ...auth }
-    return
-  }
-
-  saving = true
-  try {
-    const stored = $queries.list.find((item) => item._id === query._id)
-    if (!stored || stored._rev !== query._rev) {
-      throw new Error("This request has changed. Reload before saving.")
-    }
-    const { _rev } = await queries.save(stored.datasourceId, {
-      ...stored,
-      fields: { ...stored.fields, ...auth },
-    })
-    query.fields = { ...query.fields, ...auth }
-    originalQuery.fields = { ...originalQuery.fields, ...auth }
-    originalQuery._rev = _rev
-    query._rev = _rev
-  } catch (error) {
-    if (removed) {
-      query.fields = { ...query.fields, ...auth }
-    }
-    notifications.error(`Error saving authentication: ${error.message}`)
-  } finally {
-    saving = false
-  }
+  if (!fields.authConfigId) delete fields.authConfigId
+  if (!fields.authConfigType) delete fields.authConfigType
+  query.fields = fields
 }
 
-async function saveQuery(redirectIfNew = true) {
+async function saveQuery() {
   const toSave = cloneDeep(builtQuery)
   const variables = cloneDeep(dynamicVariables)
   saving = true
@@ -222,7 +188,7 @@ async function saveQuery(redirectIfNew = true) {
 
     notifications.success(`Request saved successfully`)
     await tick()
-    if (!queryId && redirectIfNew && !isModified && editingUrl === undefined) {
+    if (!queryId && !isModified && editingUrl === undefined) {
       workspace.preservePreview(_id)
       goto(`/builder/workspace/apis/query/[queryId]`, {
         queryId: _id,
@@ -292,16 +258,6 @@ const rebuildVariables = ({ queryId, existing = [], values }) => [
   ...existing.filter((variable) => variable.queryId !== queryId),
   ...Object.entries(values).map(([name, value]) => ({ name, value, queryId })),
 ]
-
-const toggleHeader = ({ name, enabled }) => {
-  const selected = new Set(query.fields.workspaceHeaders)
-  if (enabled) {
-    selected.add(name)
-  } else {
-    selected.delete(name)
-  }
-  query.fields.workspaceHeaders = [...selected]
-}
 
 const shouldShowVariables = (dynamicVariables, variablesReadOnly) => {
   return Boolean(
@@ -399,7 +355,7 @@ $: responseSuccess = response?.info?.code >= 200 && response?.info?.code < 400
 $: isGet = query?.queryVerb === "read"
 $: sharedAuth = buildAuthConfigs($workspaceApis.datasource)
 $: authConfigs =
-  datasourceAuth && datasourceAuth.value === query?.fields.authConfigId
+  datasourceAuth && datasourceAuth.value === originalQuery?.fields.authConfigId
     ? [datasourceAuth, ...sharedAuth.filter((option) => option.value !== datasourceAuth.value)]
     : sharedAuth
 $: schemaReadOnly = !responseSuccess
@@ -539,10 +495,7 @@ onMount(async () => {
   {dynamicVariables}
   bind:binding={varBinding}
   bind:this={addVariableModal}
-  onChange={variables => {
-    dynamicVariables = variables
-    return saveQuery()
-  }}
+  onChange={variables => dynamicVariables = variables}
 />
 {#if query && queryConfig && mounted}
   <QueryWorkspace
@@ -596,7 +549,7 @@ onMount(async () => {
           authConfigId={query.fields.authConfigId}
           {authConfigs}
           disabled={saving}
-          onChange={saveAuth}
+          onChange={setAuth}
         />
       </div>
     </div>
@@ -629,31 +582,27 @@ onMount(async () => {
         />
       {/key}
     {:else if tab === "Headers"}
-      {#if workspaceHeaders.length}
-        <Layout noPadding gap="XS">
-          <Body size="S">Workspace headers</Body>
-          {#each workspaceHeaders as name (name)}
-            {@const overridden = localHeaders.has(name.toLowerCase())}
-            <Checkbox
-              text={name}
-              value={!overridden && !!query.fields.workspaceHeaders?.includes(name)}
-              disabled={overridden}
-              helpText={overridden ? "Overridden by a local header" : undefined}
-              on:change={event => toggleHeader({ name, enabled: event.detail })}
-            />
-          {/each}
-          <Body size="S">Request headers</Body>
-        </Layout>
-      {/if}
-      <KeyValueBuilder
-        bind:object={query.fields.headers}
-        bind:activity={enabledHeaders}
-        toggle
-        name="header"
-        headings
-        bindings={mergedBindings}
-        context={bindingPreviewContext}
-      />
+      <section class="headers" aria-label="Request headers">
+        <div class="header-title">
+          <Body size="S" weight="600">Request headers</Body>
+          <WorkspaceHeaders
+            names={workspaceHeaders}
+            overrides={localHeaders}
+            selected={query.fields.workspaceHeaders}
+            onChange={names => query.fields.workspaceHeaders = names}
+          />
+        </div>
+        <KeyValueBuilder
+          bind:object={query.fields.headers}
+          bind:activity={enabledHeaders}
+          compact
+          toggle
+          name="request header"
+          headings
+          bindings={mergedBindings}
+          context={bindingPreviewContext}
+        />
+      </section>
     {:else if tab === "Body"}
       <RestBodyInput
         bind:bodyType={query.fields.bodyType}
@@ -791,6 +740,18 @@ onMount(async () => {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     margin: 0;
+  }
+  .headers {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .header-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
   }
   .pagination {
     display: grid;

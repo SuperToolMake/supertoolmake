@@ -14,9 +14,7 @@ interface Config {
 export let authConfigId: string | undefined
 export let authConfigs: Config[]
 export let disabled = false
-export let onChange: (
-  auth: Pick<RestQueryFields, "authConfigId" | "authConfigType"> & { removed?: boolean }
-) => void
+export let onChange: (auth: Pick<RestQueryFields, "authConfigId" | "authConfigType">) => void
 
 let previousSelection: string | undefined
 
@@ -33,7 +31,7 @@ $: selected = options.find((option) => option.value === authConfigId)
 $: {
   // Only clear a previously available selection, never one that is still loading.
   if (previousSelection && previousSelection === authConfigId && !selected) {
-    onChange({ authConfigId: undefined, authConfigType: undefined, removed: true })
+    onChange({ authConfigId: undefined, authConfigType: undefined })
   }
   previousSelection = selected?.value
 }
