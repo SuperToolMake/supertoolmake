@@ -1,7 +1,8 @@
 <script lang="ts">
+import download from "downloadjs"
+import { onMount } from "svelte"
 import { ActionButton, Icon, notifications } from "@supertoolmake/bbui"
 import type { PreviewQueryResponse, Query } from "@supertoolmake/types"
-import { onMount } from "svelte"
 import { jsonFile } from "./jsonResults"
 import JSONPanel from "./JSONPanel.svelte"
 import PreviewPanel from "./PreviewPanel.svelte"
@@ -36,12 +37,7 @@ let downloading = false
 async function downloadJSON() {
   downloading = true
   try {
-    const file = await jsonFile(rows)
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(file)
-    link.download = "query-results.json"
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    download(await jsonFile(rows), "query-results.json")
   } catch {
     notifications.error("Could not download the query results.")
   } finally {

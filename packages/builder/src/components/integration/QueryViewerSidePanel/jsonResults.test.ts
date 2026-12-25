@@ -51,6 +51,30 @@ describe("Query JSON results", () => {
     expect(previewJSON([row])).toEqual({ text: "", count: 0, sizeLimited: true })
   })
 
+  it("stops at a small field that exceeds the remaining budget", () => {
+    const first = { text: "a".repeat(999_950) }
+    const next = {
+      text: "🌊".repeat(5),
+      get unread(): never {
+        throw new Error("Read beyond the byte limit")
+      },
+    }
+    expect(previewJSON([first, next])).toEqual({
+      text: JSON.stringify([first], null, 2),
+      count: 1,
+      sizeLimited: true,
+    })
+  })
+
+  it("propagates errors unrelated to the preview limit", () => {
+    const row = {
+      get text(): never {
+        throw new Error("Cannot read field")
+      },
+    }
+    expect(() => previewJSON([row])).toThrow("Cannot read field")
+  })
+
   it("downloads all rows and preserves escaped characters across chunk boundaries", async () => {
     const rows = Array.from({ length: 101 }, (_, id) => ({ id, text: "" }))
     rows[100].text = `${"x".repeat(32_767)}🌊"\n${"z".repeat(1_000_000)}`

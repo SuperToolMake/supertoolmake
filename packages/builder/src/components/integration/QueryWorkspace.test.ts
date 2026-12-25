@@ -5,7 +5,9 @@ import QueryEditor from "./QueryEditor.svelte"
 import QueryWorkspace from "./QueryWorkspace.svelte"
 
 const preview = vi.hoisted(() => vi.fn())
+const download = vi.hoisted(() => vi.fn())
 
+vi.mock("downloadjs", () => ({ default: download }))
 vi.mock("@/stores/builder", () => ({ queries: { preview } }))
 vi.mock("@/stores/portal", async () => {
   const { readable } = await import("svelte/store")
@@ -165,6 +167,19 @@ describe("Query workspace", () => {
     await rerender({ query: { ...query, parameters: [{ name: "place", default: "Lough" }] } })
     expect(screen.getByText("Previous run")).toBeTruthy()
     expect(screen.getByText("Gull")).toBeTruthy()
+  })
+
+  it("downloads the full JSON when the first row exceeds the preview limit", async () => {
+    const row = { text: "x".repeat(1_000_001) }
+    preview.mockResolvedValue({ rows: [row] })
+    renderWorkspace({ rest: true })
+    await fireEvent.click(screen.getByRole("button", { name: /Send/ }))
+    await fireEvent.click(await screen.findByRole("button", { name: /Download JSON/ }))
+
+    expect(download).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "application/json", size: JSON.stringify(row).length }),
+      "query-results.json"
+    )
   })
 
   it("opens the REST response with the status and switches to an inline error on failure", async () => {
