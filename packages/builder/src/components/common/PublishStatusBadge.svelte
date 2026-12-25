@@ -61,7 +61,7 @@ const statusDisplayName: Record<PublishResourceState, string> = {
   }
   :global(html.spectrum--light) .status.published {
     --color: #dcf5e9;
-    color: #176344;
+    color: var(--larus-green);
     border-color: #b6e4d0;
   }
   :global(html.spectrum--light) .status.published::after {

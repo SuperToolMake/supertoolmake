@@ -76,6 +76,7 @@ export class QueryStore extends DerivedBudiStore<BuilderQueryStore, DerivedQuery
       }
     }
     query.datasourceId = datasourceId
+    const selectedAtStart = get(this.store).selectedQueryId
     const savedQuery = await API.saveQuery(query)
     this.store.update((state) => {
       const idx = state.list.findIndex((query) => query._id === savedQuery._id)
@@ -89,7 +90,10 @@ export class QueryStore extends DerivedBudiStore<BuilderQueryStore, DerivedQuery
       return {
         ...state,
         list: queries,
-        selectedQueryId: savedQuery._id || null,
+        selectedQueryId:
+          state.selectedQueryId === selectedAtStart
+            ? savedQuery._id || null
+            : state.selectedQueryId,
       }
     })
     return savedQuery

@@ -17,6 +17,7 @@ html.spectrum--light {
   --drop-shadow: rgb(26 42 62 / 10%);
 
   --larus-blue: #52748f;
+  --larus-green: #176344;
   --spectrum-tooltip-info-background-color: var(--larus-blue);
   --live-app-icon-color: var(--spectrum-global-color-gray-900);
   --query-keyword: #b43569;

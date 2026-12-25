@@ -1,8 +1,8 @@
 <script>
 import { Body, Input, Layout, notifications, Select } from "@supertoolmake/bbui"
 import { goto as gotoStore, params } from "@roxi/routify"
-import { cloneDeep } from "lodash/fp"
-import { onMount } from "svelte"
+import { cloneDeep, isEqual } from "lodash/fp"
+import { onMount, tick } from "svelte"
 import { EditorModes } from "@/components/common/CodeEditor"
 import CodeEditor from "@/components/common/CodeEditor/CodeEditor.svelte"
 import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
@@ -22,10 +22,11 @@ import {
 import { capitalise } from "@/helpers"
 import restUtils, { customQueryIconColor } from "@/helpers/data/utils"
 import { datasources, integrations, queries, workspaceApis } from "@/stores/builder"
-import { WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
+import { RestAuthType, WORKSPACE_API_CONFIG_ID } from "@supertoolmake/types"
 import QueryWorkspace from "./QueryWorkspace.svelte"
 import DynamicVariableModal from "./DynamicVariableModal.svelte"
 import {
+  buildAuthConfigs,
   getBindingContext,
   getDefaultRestAuthConfig,
   keyValueArrayToRecord,
@@ -41,7 +42,7 @@ export let queryId
 
 let editingUrl
 let urlField
-let query, datasource
+let query
 let workspace
 let breakQs = {},
   requestBindings = {}
@@ -54,8 +55,6 @@ let restBindings = getRestBindings()
 let nestedSchemaFields = {}
 let saving = false
 let mounted = false
-let defaultAuthApplied = false
-let defaultAuthKey
 let lastSyncedQueryId
 let lastSyncedQueryName
 
@@ -80,7 +79,6 @@ const mergeSharedConfig = (legacyDatasource, sharedDatasource) => {
   }
   const { url: _sharedUrl, ...sharedConfig } = sharedDatasource.config || {}
   const datasourceConfig = legacyDatasource.config || {}
-  const datasourceAuthIds = new Set((datasourceConfig.authConfigs || []).map((auth) => auth._id))
   return {
     ...legacyDatasource,
     config: {
@@ -94,10 +92,7 @@ const mergeSharedConfig = (legacyDatasource, sharedDatasource) => {
         ...(sharedConfig.staticVariables || {}),
         ...(datasourceConfig.staticVariables || {}),
       },
-      authConfigs: [
-        ...(sharedConfig.authConfigs || []).filter((auth) => !datasourceAuthIds.has(auth._id)),
-        ...(datasourceConfig.authConfigs || []),
-      ],
+      authConfigs: sharedConfig.authConfigs || [],
     },
   }
 }
@@ -166,6 +161,37 @@ function onUpdateBody(requestBody) {
   }
 }
 
+const saveAuth = async ({ removed = false, ...auth }) => {
+  if (!query._id) {
+    query.fields = { ...query.fields, ...auth }
+    if (!removed && query.name?.trim()) {
+      await tick()
+      await saveQuery()
+    }
+    return
+  }
+
+  saving = true
+  try {
+    // Only persist auth. The editor may contain other unsaved changes.
+    const stored = $queries.list.find((item) => item._id === query._id)
+    const { _rev } = await queries.save(stored.datasourceId, {
+      ...stored,
+      fields: { ...stored.fields, ...auth },
+    })
+    query.fields = { ...query.fields, ...auth }
+    originalQuery.fields = { ...originalQuery.fields, ...auth }
+    originalQuery._rev = _rev
+  } catch (error) {
+    if (removed) {
+      query.fields = { ...query.fields, ...auth }
+    }
+    notifications.error(`Error saving authentication: ${error.message}`)
+  } finally {
+    saving = false
+  }
+}
+
 async function saveQuery(redirectIfNew = true) {
   const toSave = builtQuery
   saving = true
@@ -173,16 +199,21 @@ async function saveQuery(redirectIfNew = true) {
     const isNew = !query._rev
     const { _id } = await queries.save(toSave.datasourceId, toSave)
     if (dynamicVariables) {
-      if (toSave.datasourceId === WORKSPACE_API_CONFIG_ID) {
-        await workspaceApis.save({
-          ...$workspaceApis.datasource.config,
-          dynamicVariables: rebuildVariables(_id, $workspaceApis.datasource),
-        })
+      const shared = toSave.datasourceId === WORKSPACE_API_CONFIG_ID
+      const source = shared ? $workspaceApis.datasource : legacyDatasource
+      const config = {
+        ...source.config,
+        dynamicVariables: rebuildVariables({
+          queryId: _id,
+          existing: source.config?.dynamicVariables,
+        }),
+      }
+      if (shared) {
+        await workspaceApis.save(config)
       } else {
-        datasource.config.dynamicVariables = rebuildVariables(_id)
-        datasource = await datasources.save({
+        await datasources.save({
           integration: integrationInfo,
-          datasource,
+          datasource: { ...source, config },
         })
       }
     }
@@ -246,16 +277,6 @@ const handleResult = (result) => {
   }
 }
 
-const buildAuthConfigs = (datasource) => {
-  if (datasource?.config?.authConfigs) {
-    return datasource.config.authConfigs.map((c) => ({
-      label: c.name,
-      value: c._id,
-    }))
-  }
-  return []
-}
-
 // convert dynamic variables list to simple key/val object
 const getDynamicVariables = (datasource, queryId, matchFn) => {
   const variablesList = datasource?.config?.dynamicVariables
@@ -272,7 +293,7 @@ const getDynamicVariables = (datasource, queryId, matchFn) => {
 }
 
 // convert dynamic variables object back to a list, enrich with query id
-const rebuildVariables = (queryId, sourceDatasource = datasource) => {
+const rebuildVariables = ({ queryId, existing = [] }) => {
   let variables = []
   if (dynamicVariables) {
     variables = Object.entries(dynamicVariables).map((entry) => {
@@ -284,11 +305,7 @@ const rebuildVariables = (queryId, sourceDatasource = datasource) => {
     })
   }
 
-  let existing = sourceDatasource?.config?.dynamicVariables || []
-  // remove existing query variables (for changes and deletions)
-  existing = existing.filter((variable) => variable.queryId !== queryId)
-  // re-add the new query variables
-  return [...existing, ...variables]
+  return [...existing.filter((variable) => variable.queryId !== queryId), ...variables]
 }
 
 const shouldShowVariables = (dynamicVariables, variablesReadOnly) => {
@@ -327,13 +344,12 @@ const urlChanged = (evt) => {
   }
 }
 
-$: staticVariables =
-  mergeSharedConfig(
-    query?.datasourceId === WORKSPACE_API_CONFIG_ID
-      ? undefined
-      : $datasources.list.find((ds) => ds._id === query?.datasourceId),
-    $workspaceApis.datasource
-  )?.config?.staticVariables || {}
+$: legacyDatasource =
+  query?.datasourceId === WORKSPACE_API_CONFIG_ID
+    ? undefined
+    : $datasources.list.find((ds) => ds._id === query?.datasourceId)
+$: datasource = mergeSharedConfig(legacyDatasource, $workspaceApis.datasource)
+$: staticVariables = datasource?.config?.staticVariables || {}
 $: if (query?._id && query._id !== lastSyncedQueryId) {
   lastSyncedQueryId = query._id
   lastSyncedQueryName = query.name
@@ -392,14 +408,7 @@ $: url = buildUrl(query?.fields?.path, breakQs)
 $: checkQueryName(url)
 $: responseSuccess = response?.info?.code >= 200 && response?.info?.code < 400
 $: isGet = query?.queryVerb === "read"
-$: authConfigs = buildAuthConfigs(
-  mergeSharedConfig(
-    query?.datasourceId === WORKSPACE_API_CONFIG_ID
-      ? undefined
-      : $datasources.list.find((ds) => ds._id === query?.datasourceId),
-    $workspaceApis.datasource
-  )
-)
+$: authConfigs = buildAuthConfigs($workspaceApis.datasource)
 $: schemaReadOnly = !responseSuccess
 $: variablesReadOnly = !responseSuccess
 $: showVariablesTab = shouldShowVariables(dynamicVariables, variablesReadOnly)
@@ -417,27 +426,10 @@ $: builtQuery = buildQuery({
   mergedBindings,
 })
 $: originalQuery = mounted ? (originalQuery ?? cloneDeep(builtQuery)) : undefined
-$: isModified = JSON.stringify(originalQuery) !== JSON.stringify(builtQuery)
+$: isModified = !isEqual(originalQuery, builtQuery)
 $: prettyBody = query?.fields?.requestBody
   ? prettifyQueryRequestBody(query, mergedBindings)
   : undefined
-$: {
-  const key = query?._id || queryId || "new"
-  if (key !== defaultAuthKey) {
-    defaultAuthKey = key
-    defaultAuthApplied = false
-  }
-}
-$: if (!defaultAuthApplied && query && datasource && !queryId && !query._id) {
-  const defaultAuth = getDefaultRestAuthConfig(datasource)
-  if (defaultAuth && !query.fields?.authConfigId && !query.fields?.authConfigType) {
-    query.fields.authConfigId = defaultAuth.authConfigId
-    query.fields.authConfigType = defaultAuth.authConfigType
-    defaultAuthApplied = true
-  } else if (defaultAuth && (query.fields?.authConfigId || query.fields?.authConfigType)) {
-    defaultAuthApplied = true
-  }
-}
 
 const schemaMenuItems = [
   {
@@ -466,16 +458,26 @@ onMount(async () => {
   try {
     // Clear any unsaved changes to the datasource
     await Promise.all([datasources.init(), workspaceApis.fetch()])
+
+    const { authConfigId, authConfigType } = query.fields
+    if (!queryId && !query._id) {
+      const defaultAuth = getDefaultRestAuthConfig($workspaceApis.datasource)
+      if (defaultAuth) {
+        query.fields = { ...query.fields, ...defaultAuth }
+      }
+    } else if (
+      authConfigId &&
+      authConfigType !== RestAuthType.OAUTH2 &&
+      !authConfigs.some((option) => option.value === authConfigId)
+    ) {
+      // Do not send a legacy credential when the editor displays No auth.
+      delete query.fields.authConfigId
+      delete query.fields.authConfigType
+    }
   } catch {
     notifications.error("Error getting datasources")
   }
 
-  datasource = mergeSharedConfig(
-    query?.datasourceId === WORKSPACE_API_CONFIG_ID
-      ? undefined
-      : $datasources.list.find((ds) => ds._id === query?.datasourceId),
-    $workspaceApis.datasource
-  )
   const datasourceUrl = datasource?.config.url
   const qs = query?.fields.queryString
   breakQs = restUtils.breakQueryString(encodeURI(qs ?? ""))
@@ -597,9 +599,10 @@ onMount(async () => {
       </div>
       <div class="auth">
         <AuthPicker
-          bind:authConfigId={query.fields.authConfigId}
-          bind:authConfigType={query.fields.authConfigType}
+          authConfigId={query.fields.authConfigId}
           {authConfigs}
+          disabled={saving}
+          onChange={saveAuth}
         />
       </div>
     </div>

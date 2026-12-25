@@ -71,6 +71,7 @@ type O = any
         focus = false
         dispatch("blur")
       }}
+      on:input
       on:change={onType}
       value={value || ""}
       placeholder={placeholder || ""}

@@ -4,6 +4,7 @@ import { cloneDeep } from "lodash/fp"
 import { onMount } from "svelte"
 import KeyValueBuilder from "@/components/integration/KeyValueBuilder.svelte"
 import RestAuthenticationBuilder from "@/routes/builder/workspace/data/datasource/[datasourceId]/_components/panels/Authentication/RestAuthenticationBuilder.svelte"
+import { bb } from "@/stores/bb"
 import { workspaceApis } from "@/stores/builder"
 
 let config = {}
@@ -31,8 +32,8 @@ const save = async () => {
   saving = true
   try {
     await workspaceApis.save(config)
-    originalConfig = cloneDeep(config)
     notifications.success("API settings saved successfully")
+    bb.hideSettings()
   } catch (error) {
     notifications.error(`Error saving API settings: ${error.message}`)
   } finally {
