@@ -12,7 +12,7 @@
   SuperToolMake is an open source low-code platform for quickly building forms and web apps, with built-in RBAC.
 </p>
 <p align="center">
-  <a href="https://github.com/SuperToolMake/supertoolmake/discussions/218">Read the V3 announcement and watch the SQL and REST editor tour</a>
+  <a href="https://github.com/SuperToolMake/supertoolmake/discussions/218">Read the V3 announcement</a>
 </p>
 
 ---
