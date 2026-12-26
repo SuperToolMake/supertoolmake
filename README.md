@@ -11,13 +11,16 @@
 <p align="center">
   SuperToolMake is an open source low-code platform for quickly building forms and web apps, with built-in RBAC.
 </p>
+<p align="center">
+  <a href="https://github.com/SuperToolMake/supertoolmake/discussions/218">Read the V3 announcement and watch the SQL and REST editor tour</a>
+</p>
 
 ---
 
 <h3>
   Connect your SQL tables
 </h3>
-<img alt="SQL tables" src="docs/sql-tables.png" width="1440" />
+<img alt="SQL editor showing a PostgreSQL query and seven recent bird sightings" src="docs/sql-tables.png" width="1440" />
 
 Visualise your data tables, write SQL queries, and control data access to your end-users.
 
@@ -28,16 +31,16 @@ Visualise your data tables, write SQL queries, and control data access to your e
 <h3>
   Connect to APIs
 </h3>
-<img alt="APIs" src="docs/apis.png" width="1440" />
+<img alt="REST editor showing a JSON POST request to record a sighting and the HTTP 201 response" src="docs/apis.png" width="1440" />
 
-Query non-SQL datasources, and make requests to external REST APIs.
+Create REST requests or import them from cURL or OpenAPI. Send a request and preview the response directly below the editor.
 
 ---
 
 <h3>
   App and Form builder
 </h3>
-<img alt="Apps" src="docs/apps.png" width="1440" />
+<img alt="Form builder showing a new sighting form and its field settings" src="docs/apps.png" width="1440" />
 
 Quickly build end-user forms, with the flexibility to add more advanced features if needed.
 
@@ -152,10 +155,12 @@ You will know yarn dev has worked correctly when there are no build errors of co
 - super-tool-redis-dev
 - super-tool-minio-dev
 
-Once running, visit [localhost:10000/builder](http://localhost:10000/builder)
+Once the services are running, visit [localhost:10000/builder](http://localhost:10000/builder) and create an admin user.
 
-| Create the admin user | Welcome app |
-| ------------------- | ---------- |
-| <img src="docs/super_admin.png"> | <img src="docs/welcome_app.png"> |
+<img alt="Create an admin user with an email address and password" src="docs/super_admin.png" width="480" />
+
+The builder opens the Welcome app, where you can explore how to connect data, build screens and set permissions.
+
+<img alt="V3 Welcome app with cards for connecting data, building screens and setting permissions" src="docs/welcome_app.png" width="1440" />
 
 
