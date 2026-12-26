@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import dotenv from "dotenv"
 
-const path = join(__dirname, "..", "..", "..", "..", "images-sha.env")
+const path = join(import.meta.dirname, "..", "..", "..", "..", "images-sha.env")
 dotenv.config({
   path,
 })

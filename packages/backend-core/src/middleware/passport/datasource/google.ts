@@ -1,12 +1,11 @@
 import type { SSOProfile, UserCtx } from "@supertoolmake/types"
+import { OAuth2Strategy as GoogleStrategy } from "passport-google-oauth"
 import * as cache from "../../../cache"
 import * as configs from "../../../configs"
 import { Cookie } from "../../../constants"
 import * as utils from "../../../utils"
 import * as google from "../sso/google"
 import { ssoSaveUserNoOp } from "../sso/sso"
-
-const GoogleStrategy = require("passport-google-oauth").OAuth2Strategy
 
 type Passport = {
   authenticate: any

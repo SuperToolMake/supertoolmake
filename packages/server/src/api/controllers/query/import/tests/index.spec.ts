@@ -10,7 +10,7 @@ type Assertions = Record<
 >
 
 const getData = (file: string) => {
-  return fs.readFileSync(path.join(__dirname, `../sources/tests/${file}`), "utf8")
+  return fs.readFileSync(path.join(import.meta.dirname, `../sources/tests/${file}`), "utf8")
 }
 
 // openapi2 (swagger)

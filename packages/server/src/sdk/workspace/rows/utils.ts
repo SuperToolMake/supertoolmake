@@ -15,7 +15,7 @@ import {
   type TableSchema,
 } from "@supertoolmake/types"
 import dayjs from "dayjs"
-import cloneDeep from "lodash/fp/cloneDeep"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { getTableFromSource } from "../../../api/controllers/row/utils"
 import { Format } from "../../../api/controllers/table/exporters"
 import { isRelationshipColumn } from "../../../db/utils"

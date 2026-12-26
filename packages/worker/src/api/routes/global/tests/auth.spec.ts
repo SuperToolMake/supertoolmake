@@ -6,7 +6,7 @@ import { generator, mocks, structures, TestConfiguration } from "../../../../tes
 
 const sendMailMock = mocks.email.mock()
 
-import { constants, redis } from "@supertoolmake/backend-core"
+import { cache, constants, redis } from "@supertoolmake/backend-core"
 import nock from "nock"
 import type { Response } from "superagent"
 import { withEnv } from "../../../../environment"
@@ -153,7 +153,6 @@ describe("/api/global/auth", () => {
 
               // Clear any remaining lockout state to ensure clean test
               await config.doInTenant(async () => {
-                const { cache } = require("@supertoolmake/backend-core")
                 const normalizeEmail = (e: string) => (e || "").toLowerCase()
                 const lockKey = (email: string) => `auth:login:lock:${normalizeEmail(email)}`
                 await cache.destroy(lockKey(email))

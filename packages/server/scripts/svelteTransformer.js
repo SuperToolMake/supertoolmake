@@ -1,7 +1,7 @@
-const { compile } = require("svelte/compiler")
-const { transformSync } = require("@babel/core")
+import { transformSync } from "@babel/core"
+import { compile } from "svelte/compiler"
 
-module.exports = {
+export default {
   process(sourceText) {
     const { js } = compile(sourceText, {
       css: "injected",
@@ -11,6 +11,6 @@ module.exports = {
       babelrc: true,
       presets: [["@babel/preset-env", { targets: { node: "current" }, modules: "commonjs" }]],
     })
-    return { code: code }
+    return { code }
   },
 }

@@ -1,11 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { marked } from "marked"
-import { EXTERNAL_FUNCTION_COLLECTIONS, HelperFunctionBuiltin } from "../src/helpers/constants"
-
-const helpers = require("@budibase/handlebars-helpers")
-
+import { join } from "node:path"
+import helpers from "@budibase/handlebars-helpers"
 import doctrine, { type Annotation } from "doctrine"
+import { marked } from "marked"
+import { EXTERNAL_FUNCTION_COLLECTIONS, HelperFunctionBuiltin } from "../src/helpers/constants.ts"
 
 type BudibaseAnnotation = Annotation & {
   example?: string
@@ -26,7 +24,7 @@ type Manifest = {
   }
 }
 
-const FILENAME = join(__dirname, "..", "src", "manifest.json")
+const FILENAME = join(import.meta.dirname, "..", "src", "manifest.json")
 const outputJSON: Manifest = {}
 const ADDED_HELPERS = {
   date: {
@@ -139,7 +137,7 @@ function run() {
   const foundNames: string[] = []
   for (const collection of EXTERNAL_FUNCTION_COLLECTIONS) {
     const collectionFile = readFileSync(
-      `${dirname(require.resolve("@budibase/handlebars-helpers"))}/lib/${collection}.js`,
+      new URL(`./lib/${collection}.js`, import.meta.resolve("@budibase/handlebars-helpers")),
       "utf8"
     )
     const collectionInfo: { [name: string]: Helper } = {}

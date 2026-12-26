@@ -10,7 +10,8 @@ import {
   WORKSPACE_API_CONFIG_ID,
   type WorkspaceAPI,
 } from "@supertoolmake/types"
-import { cloneDeep, isEqual } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
+import isEqual from "lodash/fp/isEqual.js"
 import { invalidateCachedVariable } from "../../threads/utils"
 import { getEnvironmentVariables } from "../utils"
 import datasources from "./datasources"

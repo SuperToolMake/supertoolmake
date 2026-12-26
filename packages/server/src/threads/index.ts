@@ -1,3 +1,4 @@
+import { extname, join } from "node:path"
 import workerFarm from "worker-farm"
 import env from "../environment"
 import type { QueryEvent } from "./definitions"
@@ -7,17 +8,12 @@ export const ThreadType = {
   AUTOMATION: "automation",
 }
 
-function typeToFile(type: any) {
-  let filename = null
-  switch (type) {
-    case ThreadType.QUERY:
-      filename = "./query"
-      break
-    default:
-      throw "Unknown thread type"
+function typeToFile(type: string) {
+  if (type !== ThreadType.QUERY) {
+    throw new Error("Unknown thread type")
   }
-  // have to use require here, to make it work with worker-farm
-  return require.resolve(filename)
+  // Jest runs the TypeScript source, while the server runs the sibling JS bundle.
+  return join(import.meta.dirname, `query${extname(import.meta.filename)}`)
 }
 
 export class Thread {
@@ -75,11 +71,8 @@ export class Thread {
           }
         })
       }
-      // if in test then don't use threading
       if (this.disableThreading) {
-        import(typeToFile(this.type)).then((thread: any) => {
-          fire(thread)
-        })
+        import(typeToFile(this.type)).then(fire, reject)
       } else {
         fire(this.workers)
       }

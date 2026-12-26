@@ -1,18 +1,6 @@
 import Redis, { Cluster, type ScanStream } from "ioredis"
+import zip from "lodash/zip.js"
 import env from "../environment"
-
-// mock-redis doesn't have any typing
-let MockRedis: any | undefined
-if (env.MOCK_REDIS) {
-  try {
-    // ioredis mock is all in memory
-    MockRedis = require("ioredis-mock")
-  } catch {
-    console.log("Mock redis unavailable")
-  }
-}
-
-import { zip } from "lodash"
 import {
   getRedisClusterOptions,
   getRedisConnectionDetails,
@@ -25,6 +13,7 @@ import {
 async function init(db = SelectableDatabase.DEFAULT): Promise<Redis | Cluster> {
   // testing uses a single in memory client
   if (env.MOCK_REDIS) {
+    const { default: MockRedis } = await import("ioredis-mock")
     return new MockRedis(getRedisOptions())
   }
 

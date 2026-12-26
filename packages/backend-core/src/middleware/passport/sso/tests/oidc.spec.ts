@@ -4,13 +4,13 @@ import {
   type SSOAuthDetails,
   SSOProviderType,
 } from "@supertoolmake/types"
+import mockStrategy from "@techpass/passport-openidconnect"
 import nock from "nock"
 import { generator, structures } from "../../../../../tests"
 import * as oidc from "../oidc"
 import * as _sso from "../sso"
 
 jest.mock("@techpass/passport-openidconnect")
-const mockStrategy = require("@techpass/passport-openidconnect").Strategy
 
 jest.mock("../sso")
 const sso = jest.mocked(_sso)

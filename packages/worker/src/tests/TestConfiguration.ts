@@ -20,6 +20,7 @@ import {
 } from "@supertoolmake/types"
 import jwt, { type Secret } from "jsonwebtoken"
 import supertest from "supertest"
+import { getServer } from "../app"
 import { Config } from "../constants"
 import env from "../environment"
 import API from "./api"
@@ -44,7 +45,7 @@ class TestConfiguration {
 
     if (opts.openServer) {
       env.PORT = "0" // random port
-      this.server = require("../index").default
+      this.server = getServer()
       // we need the request for logging in, involves cookies, hard to fake
       this.request = supertest(this.server)
     }
@@ -95,7 +96,7 @@ class TestConfiguration {
     if (this.server) {
       await this.server.close()
     } else {
-      await require("../index").default.close()
+      await getServer().close()
     }
   }
 

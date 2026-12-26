@@ -4,7 +4,7 @@ export * from "./fileUtils"
 import { context } from "@supertoolmake/backend-core"
 import type { Document } from "@supertoolmake/types"
 import dayjs from "dayjs"
-import customParseFormat from "dayjs/plugin/customParseFormat"
+import customParseFormat from "dayjs/plugin/customParseFormat.js"
 import { generateMetadataID } from "../db/utils"
 import env from "../environment"
 

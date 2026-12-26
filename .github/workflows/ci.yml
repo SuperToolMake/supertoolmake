@@ -67,6 +67,12 @@ jobs:
             packages/*/node_modules
           key: ${{ runner.os }}-yarn4-node-modules-${{ hashFiles('.nvmrc', '.yarnrc.yml', 'package.json', 'packages/*/package.json', 'yarn.lock') }}
       - run: yarn lint
+      - name: Check source files for CommonJS usage
+        run: |
+          if git grep -nE '(^|[^[:alnum:]_$])(require(\(|\.(resolve|cache))|module\.exports[[:space:]]*=|__(dirname|filename)([^[:alnum:]_$]|$))' -- \
+            'packages/*/src/*.ts' 'packages/*/src/*.js' ':!*.ivm.bundle.js'; then
+            exit 1
+          fi
 
   audit:
     runs-on: ubuntu-24.04
@@ -150,6 +156,14 @@ jobs:
       # Run build all the projects
       - name: Build
         run: yarn build
+      - name: Import built workspace packages with Node
+        run: |
+          node --input-type=module <<'NODE'
+          import "@supertoolmake/types"
+          import "@supertoolmake/shared-core"
+          import "@supertoolmake/string-templates"
+          import "@supertoolmake/backend-core"
+          NODE
       - name: Check client assets for the server image
         run: |
           test -s packages/server/client/budibase-client.js

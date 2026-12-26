@@ -1,9 +1,7 @@
-import Router from "@koa/router"
-
-const compress = require("koa-compress")
-
 import zlib from "node:zlib"
+import Router from "@koa/router"
 import { auth, middleware } from "@supertoolmake/backend-core"
+import compress from "koa-compress"
 import { routes } from "./routes"
 
 const PUBLIC_ENDPOINTS = [

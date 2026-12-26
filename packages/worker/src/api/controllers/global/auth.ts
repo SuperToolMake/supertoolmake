@@ -3,6 +3,7 @@ import {
   cache,
   configs,
   constants,
+  middleware,
   utils as utilsCore,
 } from "@supertoolmake/backend-core"
 import {
@@ -244,8 +245,7 @@ export const resetUpdate = async (
 // DATASOURCE
 
 export const datasourcePreAuth = async (ctx: UserCtx<void, void>, next: Next) => {
-  const provider = ctx.params.provider
-  const { middleware } = require(`@supertoolmake/backend-core`)
+  const provider: keyof typeof middleware.datasource = ctx.params.provider
   const handler = middleware.datasource[provider]
 
   setCookie(
@@ -265,8 +265,7 @@ export const datasourceAuth = async (ctx: UserCtx<void, void>, next: Next) => {
   if (!authStateCookie) {
     throw new Error("Unable to retrieve datasource authentication cookie")
   }
-  const provider = authStateCookie.provider
-  const { middleware } = require(`@supertoolmake/backend-core`)
+  const provider = authStateCookie.provider as keyof typeof middleware.datasource
   const handler = middleware.datasource[provider]
   return handler.postAuth(passport, ctx, next)
 }

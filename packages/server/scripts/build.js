@@ -1,48 +1,25 @@
-#!/usr/bin/node
-const { join } = require("node:path")
-const fs = require("node:fs")
-const coreBuild = require("../../../scripts/build")
+#!/usr/bin/env node
+import fs from "node:fs"
+import { join } from "node:path"
+import coreBuild from "../../../scripts/build.js"
 
-const dir = join(__dirname, "..")
+const dir = join(import.meta.dirname, "..")
 const entryPath = join(dir, "src")
 const outfilePath = join(dir, "dist")
 
-/**
- * The reasoning for this is that now our built version is simple
- * dist/index.js - any kind of threaded approach in Node.js requires
- * a runner file to work from - I played around with a lot of
- * different methods, but we really want to be able to use forks.
- *
- * Rather than trying to rewrite so that forks run the whole system,
- * I instead went down a path of building the individual threads so
- * that we have runner files for each of them e.g. dist/automations.js
- * and dist/query.js - these can be ran totally independently and then
- * the parent process can pass down data for processing to them.
- *
- * The ignoring is simply to remove the files which really don't need
- * to be built - they could be built and it wouldn't cause any issues,
- * but this just means if any further threads are added in future
- * they will naturally work (rather than including, which would mean
- * adjustments to the build files).
- */
-const ignoredFiles = ["definitions", "index", "utils"]
-const threadNames = fs
-  .readdirSync(join(dir, "src", "threads"))
-  .filter((path) => !ignoredFiles.find((file) => path.includes(file)))
-  .map((path) => path.replace(".ts", ""))
-const files = [
-  {
-    entry: join(entryPath, "index.ts"),
-    out: join(outfilePath, "index.js"),
-  },
-]
-for (const name of threadNames) {
-  files.push({
-    entry: join(entryPath, "threads", `${name}.ts`),
-    out: join(outfilePath, `${name}.js`),
-  })
-}
+// worker-farm loads a separate entry point for each child process.
+const ignoredFiles = new Set(["definitions.ts", "index.ts", "utils.ts"])
+const threads = fs
+  .readdirSync(join(entryPath, "threads"))
+  .filter((file) => file.endsWith(".ts") && !ignoredFiles.has(file))
 
-for (const file of files) {
-  coreBuild(file.entry, file.out)
-}
+await Promise.all([
+  coreBuild({ entry: join(entryPath, "index.ts"), outfile: join(outfilePath, "index.js") }),
+  ...threads.map((file) =>
+    coreBuild({
+      entry: join(entryPath, "threads", file),
+      outfile: join(outfilePath, file.replace(/\.ts$/, ".js")),
+      copyAssets: false,
+    })
+  ),
+])

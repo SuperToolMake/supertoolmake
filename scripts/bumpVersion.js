@@ -1,5 +1,5 @@
-const fs = require("fs")
-const semver = require("semver")
+import fs from "node:fs"
+import semver from "semver"
 
 const filePath = "../lerna.json"
 const versionBump = process.argv[2] || "patch"

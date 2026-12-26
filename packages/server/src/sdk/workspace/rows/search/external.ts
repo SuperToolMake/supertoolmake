@@ -12,7 +12,7 @@ import {
   SortOrder,
   type Table,
 } from "@supertoolmake/types"
-import pick from "lodash/pick"
+import pick from "lodash/pick.js"
 import { handleRequest } from "../../../../api/controllers/row/external"
 import * as exporters from "../../../../api/controllers/table/exporters"
 import { breakExternalTableId, breakRowIdField } from "../../../../integrations/utils"

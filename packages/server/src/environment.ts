@@ -1,17 +1,18 @@
 import { join, resolve } from "node:path"
 import { env as coreEnv } from "@supertoolmake/backend-core"
 import { ServiceType } from "@supertoolmake/types"
-import cloneDeep from "lodash/cloneDeep"
+import dotenv from "dotenv"
+import cloneDeep from "lodash/cloneDeep.js"
 
 coreEnv._set("SERVICE_TYPE", ServiceType.APPS)
 
 const TOP_LEVEL_PATH =
   process.env.TOP_LEVEL_PATH ||
   process.env.SERVER_TOP_LEVEL_PATH ||
-  resolve(join(__dirname, "..", "..", ".."))
+  resolve(join(import.meta.dirname, "..", "..", ".."))
 let LOADED = false
 if (!LOADED && coreEnv.isDev() && !coreEnv.isTest()) {
-  require("dotenv").config({
+  dotenv.config({
     path: join(TOP_LEVEL_PATH, ".env"),
   })
   LOADED = true

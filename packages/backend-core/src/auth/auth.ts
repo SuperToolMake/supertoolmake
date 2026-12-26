@@ -1,6 +1,3 @@
-const _passport = require("koa-passport")
-const LocalStrategy = require("passport-local").Strategy
-
 import {
   ConfigType,
   type GoogleInnerConfig,
@@ -9,6 +6,9 @@ import {
   type SessionCookie,
   SSOProviderType,
 } from "@supertoolmake/types"
+import _passport from "koa-passport"
+import { Strategy as LocalStrategy } from "passport-local"
+import refresh from "passport-oauth2-refresh"
 import * as userCache from "../cache/user"
 import { invalidateUser } from "../cache/user"
 import * as configs from "../configs"
@@ -18,8 +18,6 @@ import { authenticated, csrf, google, local, oidc, tenancy } from "../middleware
 import { ssoSaveUserNoOp } from "../middleware/passport/sso/sso"
 import { getSessionsForUser, invalidateSessions } from "../security/sessions"
 import { clearCookie, getCookie } from "../utils"
-
-const refresh = require("passport-oauth2-refresh")
 
 export {
   adminOnly,

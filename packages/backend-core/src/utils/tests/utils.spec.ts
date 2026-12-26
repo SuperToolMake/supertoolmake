@@ -72,9 +72,7 @@ describe("utils", () => {
         app.url = `/${appUrl}`
         ctx.path = `/app/${appUrl}`
 
-        // save the app
-        const database = db.getDB(expected)
-        await database.put(app)
+        jest.mocked(db.getAllWorkspaces).mockResolvedValueOnce([app])
 
         const actual = await utils.getWorkspaceIdFromCtx(ctx)
         expect(actual).toBe(expected)
@@ -128,9 +126,7 @@ describe("utils", () => {
         app.url = `/${appUrl}`
         ctx.path = `/app/${appUrl}`
 
-        // save the app
-        const database = db.getDB(appId)
-        await database.put(app)
+        jest.mocked(db.getAllWorkspaces).mockResolvedValueOnce([app])
 
         const actual = await utils.getWorkspaceIdFromCtx(ctx)
         expect(actual).toBe(appId)
@@ -141,7 +137,7 @@ describe("utils", () => {
       const ctx = structures.koa.newContext()
 
       const appId1 = db.generateWorkspaceID()
-      const appId2 = db.generateWorkspaceID()
+      const appId2 = db.generateWorkspaceID({ random: true })
 
       ctx.request.headers = {
         [Header.WORKSPACE_ID]: appId1,
@@ -159,14 +155,15 @@ describe("utils", () => {
       const ctx = structures.koa.newContext()
 
       const appId1 = db.generateWorkspaceID()
-      const appId2 = db.generateWorkspaceID()
+      const appId2 = db.generateWorkspaceID({ random: true })
 
       ctx.request.headers = {
         [Header.WORKSPACE_ID]: appId1,
       }
       ctx.path = `/apps/${appId2}`
 
-      expect(await utils.getWorkspaceIdFromCtx(ctx)).toEqual("app_workspace")
+      await expect(utils.getWorkspaceIdFromCtx(ctx)).rejects.toThrow()
+      expect(ctx.throw).toHaveBeenCalledWith(403, "App id conflict")
     })
 
     it("returns same app ID when found across multiple sources consistently", async () => {

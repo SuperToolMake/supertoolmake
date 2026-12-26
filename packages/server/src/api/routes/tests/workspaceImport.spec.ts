@@ -16,7 +16,7 @@ describe("/applications/:appId/import", () => {
     const appId = config.getDevWorkspaceId()
     await request
       .post(`/api/applications/${appId}/import`)
-      .attach("appExport", path.join(__dirname, "data", "export-change-request.tar.gz"))
+      .attach("appExport", path.join(import.meta.dirname, "data", "export-change-request.tar.gz"))
       .set(config.defaultHeaders())
       .expect("Content-Type", /json/)
       .expect(200)

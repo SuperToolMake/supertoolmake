@@ -9,7 +9,7 @@ import {
   UILogicalOperator,
   type UISearchFilter,
 } from "@supertoolmake/types"
-import pick from "lodash/pick"
+import pick from "lodash/pick.js"
 import * as Constants from "./constants"
 import { removeKeyNumbering, splitFiltersArray } from "./filters"
 

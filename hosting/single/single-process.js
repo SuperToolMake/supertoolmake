@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
-function startService(name, directory, entrypoint) {
+async function startService({ name, directory }) {
   console.log(`Starting ${name} in combined process mode...`)
   process.chdir(directory)
-  require(entrypoint)
+  await import(`${directory}/dist/index.js`)
 }
 
-startService("app", "/app", "/app/dist/index.js")
-startService("worker", "/worker", "/worker/dist/index.js")
+await startService({ name: "app", directory: "/app" })
+await startService({ name: "worker", directory: "/worker" })
 process.chdir("/app")

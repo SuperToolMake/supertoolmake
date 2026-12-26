@@ -8,12 +8,11 @@ import {
   type SSOProfile,
   SSOProviderType,
 } from "@supertoolmake/types"
+import OIDCStrategy from "@techpass/passport-openidconnect"
 import fetch from "node-fetch"
 import { validEmail } from "../../../utils"
 import { ssoCallbackUrl } from "../utils"
 import * as sso from "./sso"
-
-const OIDCStrategy = require("@techpass/passport-openidconnect").Strategy
 
 type OIDCUserInfoProfile = {
   id?: string
@@ -198,6 +197,7 @@ export async function strategyFactory(
 ) {
   try {
     const verify = buildVerifyFn(saveUserFn, config.allowUnverifiedEmailLinking)
+    // @ts-expect-error Preserve the existing verifier signature during the module migration.
     const strategy = new OIDCStrategy(config, verify)
     strategy.name = "oidc"
     return strategy

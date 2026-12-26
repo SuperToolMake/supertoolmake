@@ -1,6 +1,6 @@
 import vm from "node:vm"
 import browserVM from "@budibase/vm-browserify"
-import { create, type TemplateDelegate } from "handlebars"
+import Handlebars, { type TemplateDelegate } from "handlebars"
 import { convertHBSBlock } from "./conversion"
 import { isTest } from "./environment"
 import { UserScriptError } from "./errors"
@@ -27,10 +27,10 @@ export { iifeWrapper } from "./iife"
 export type { Log, LogType } from "./types"
 export { FIND_ANY_HBS_REGEX } from "./utilities"
 
-const hbsInstance = create()
+const hbsInstance = Handlebars.create()
 registerAll(hbsInstance)
 const helperNames = Object.keys(hbsInstance.helpers)
-const hbsInstanceNoHelpers = create()
+const hbsInstanceNoHelpers = Handlebars.create()
 registerMinimum(hbsInstanceNoHelpers, { includeJS: false })
 const defaultOpts: ProcessOptions = {
   noHelpers: false,

@@ -1,6 +1,7 @@
 {
   "name": "@supertoolmake/string-templates",
   "private": true,
+  "type": "module",
   "version": "0.0.0",
   "description": "Handlebars wrapper for templating.",
   "module": "dist/bundle.mjs",
@@ -8,7 +9,14 @@
   "license": "MPL-2.0",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/bundle.mjs"
+    },
+    "./src/helpers/list": {
+      "types": "./src/helpers/list.ts"
+    },
+    "./test/utils": {
+      "types": "./test/utils.ts"
     },
     "./package.json": "./package.json"
   },
@@ -16,8 +24,8 @@
     "build": "tsc --emitDeclarationOnly && rollup -c",
     "dev": "rollup -cw",
     "check:types": "tsc -p tsconfig.json --noEmit --paths null",
-    "test": "jest",
-    "manifest": "ts-node ./scripts/gen-collection-info.ts"
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules ${NODE_OPTIONS:-}\" jest",
+    "manifest": "node ./scripts/gen-collection-info.ts"
   },
   "dependencies": {
     "@budibase/handlebars-helpers": "0.14.3",
@@ -39,7 +47,6 @@
     "marked": "4.0.10",
     "rollup": "4.59.0",
     "rollup-plugin-polyfill-node": "0.13.0",
-    "ts-node": "10.8.1",
     "typescript": "5.9.2"
   }
 }

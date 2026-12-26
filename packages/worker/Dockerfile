@@ -34,7 +34,7 @@ RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cach
 
 COPY packages/worker/dist/ dist/
 COPY packages/worker/docker_run.sh .
-COPY packages/server/pm2.config.js .
+COPY packages/worker/pm2.config.json .
 
 EXPOSE 4001
 
