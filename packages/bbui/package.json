@@ -1,6 +1,7 @@
 {
   "name": "@supertoolmake/bbui",
   "private": true,
+  "type": "module",
   "description": "Shared UI components.",
   "version": "0.0.0",
   "license": "MPL-2.0",

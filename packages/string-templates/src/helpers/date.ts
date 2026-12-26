@@ -1,12 +1,12 @@
 import dayjs, { type UnitType } from "dayjs"
-import dayjsAdvancedFormatPlugin from "dayjs/plugin/advancedFormat"
-import dayjsDurationPlugin from "dayjs/plugin/duration"
-import dayjsIsoWeekPlugin from "dayjs/plugin/isoWeek"
-import dayjsRelativeTimePlugin from "dayjs/plugin/relativeTime"
-import dayjsTimezonePlugin from "dayjs/plugin/timezone"
-import dayjsUtcPlugin from "dayjs/plugin/utc"
-import dayjsWeekOfYearPlugin from "dayjs/plugin/weekOfYear"
-import dayjsWeekYearPlugin from "dayjs/plugin/weekYear"
+import dayjsAdvancedFormatPlugin from "dayjs/plugin/advancedFormat.js"
+import dayjsDurationPlugin from "dayjs/plugin/duration.js"
+import dayjsIsoWeekPlugin from "dayjs/plugin/isoWeek.js"
+import dayjsRelativeTimePlugin from "dayjs/plugin/relativeTime.js"
+import dayjsTimezonePlugin from "dayjs/plugin/timezone.js"
+import dayjsUtcPlugin from "dayjs/plugin/utc.js"
+import dayjsWeekOfYearPlugin from "dayjs/plugin/weekOfYear.js"
+import dayjsWeekYearPlugin from "dayjs/plugin/weekYear.js"
 
 dayjs.extend(dayjsDurationPlugin)
 dayjs.extend(dayjsAdvancedFormatPlugin)

@@ -25,8 +25,8 @@ import {
   type SqlQueryBinding,
   type Table,
 } from "@supertoolmake/types"
-import { type Knex, knex } from "knex"
-import { cloneDeep } from "lodash"
+import knex, { type Knex } from "knex"
+import cloneDeep from "lodash/cloneDeep.js"
 import * as dbCore from "../db"
 import environment from "../environment"
 import SqlTableQueryBuilder from "./sqlTable"

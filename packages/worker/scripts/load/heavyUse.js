@@ -1,4 +1,4 @@
-const fetch = require("node-fetch")
+import fetch from "node-fetch"
 
 const MAX_RUNTIME_SEC = 600
 const HOST = "http://localhost:10000"

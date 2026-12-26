@@ -1,9 +1,10 @@
 {
   "name": "@supertoolmake/server",
   "private": true,
+  "type": "module",
   "version": "0.0.0",
   "description": "SuperToolMake Web Server",
-  "main": "src/index.ts",
+  "main": "dist/index.js",
   "scripts": {
     "prebuild": "rimraf dist/ client/",
     "build": "yarn prebuild && node ./scripts/build.js && yarn postbuild",
@@ -20,13 +21,12 @@
     "test:memory": "jest --maxWorkers=2 --logHeapUsage --forceExit",
     "test:watch": "jest --watch",
     "run:docker": "node --enable-source-maps dist/index.js",
-    "run:docker:cluster": "pm2-runtime start pm2.config.js",
+    "run:docker:cluster": "pm2-runtime start pm2.config.json",
     "dev:stack:up": "node scripts/dev/manage.js up",
     "dev:stack:down": "node scripts/dev/manage.js down",
     "dev:stack:nuke": "node scripts/dev/manage.js nuke",
     "dev": "yarn run dev:stack:up && nodemon",
-    "dev:built": "yarn run dev:stack:up && yarn run run:docker",
-    "specs": "ts-node specs/generate.ts"
+    "dev:built": "yarn run dev:stack:up && yarn run run:docker"
   },
   "keywords": [
     "budibase"
@@ -100,10 +100,12 @@
     "@types/js-yaml": "^4.0.9",
     "@types/json-schema": "^7.0.15",
     "@types/koa": "3.0.6",
+    "@types/koa-compress": "4.0.7",
     "@types/koa-send": "^4.1.6",
     "@types/koa__cors": "5.0.0",
     "@types/koa__router": "12.0.4",
     "@types/lodash": "4.14.200",
+    "@types/memorystream": "0.3.4",
     "@types/mssql": "12.3.2",
     "@types/node": "26.6.11",
     "@types/node-fetch": "2.6.4",
@@ -127,8 +129,6 @@
     "supertest": "7.2.2",
     "swagger-jsdoc": "6.1.0",
     "timekeeper": "2.2.0",
-    "ts-node": "10.8.1",
-    "tsconfig-paths": "4.0.0",
     "typescript": "5.9.2",
     "undici": "7.30.1",
     "yargs": "^17.7.2"

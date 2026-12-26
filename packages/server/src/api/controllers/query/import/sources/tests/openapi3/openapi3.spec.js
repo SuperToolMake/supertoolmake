@@ -1,13 +1,16 @@
-const fs = require("node:fs")
-const path = require("node:path")
-const { pathToFileURL } = require("node:url")
-const SwaggerParser = require("@apidevtools/swagger-parser")
-const { BodyType } = require("@supertoolmake/types")
+import fs from "node:fs"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+import SwaggerParser from "@apidevtools/swagger-parser"
+import { BodyType } from "@supertoolmake/types"
 
-const { OpenAPI3 } = require("../../openapi3")
+import { OpenAPI3 } from "../../openapi3"
 
 const getData = (file, extension) => {
-  return fs.readFileSync(path.join(__dirname, `./data/${file}/${file}.${extension}`), "utf8")
+  return fs.readFileSync(
+    path.join(import.meta.dirname, `./data/${file}/${file}.${extension}`),
+    "utf8"
+  )
 }
 
 describe("OpenAPI3 Import", () => {
@@ -62,7 +65,7 @@ describe("OpenAPI3 Import", () => {
   })
 
   it("does not resolve external file references during validation", async () => {
-    const externalRef = `${pathToFileURL(path.join(__dirname, "data/petstore/petstore.json")).href}#/components/schemas/Pet`
+    const externalRef = `${pathToFileURL(path.join(import.meta.dirname, "data/petstore/petstore.json")).href}#/components/schemas/Pet`
     const readFileSpy = jest.spyOn(fs.promises, "readFile")
     const spec = JSON.stringify({
       openapi: "3.0.0",

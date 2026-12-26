@@ -42,11 +42,11 @@ RUN --mount=type=cache,id=supertoolmake-yarn4-${TARGETPLATFORM},target=/var/cach
 
 # Copy the actual code
 COPY packages/server/dist packages/server/dist
-COPY packages/server/pm2.config.js packages/server/pm2.config.js
+COPY packages/server/pm2.config.json packages/server/pm2.config.json
 COPY packages/server/client packages/server/client
 COPY packages/server/builder packages/server/builder
 COPY packages/worker/dist packages/worker/dist
-COPY packages/worker/pm2.config.js packages/worker/pm2.config.js
+COPY packages/worker/pm2.config.json packages/worker/pm2.config.json
 
 
 FROM $BASEIMG AS runner

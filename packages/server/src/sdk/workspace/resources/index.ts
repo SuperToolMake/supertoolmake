@@ -11,7 +11,7 @@ import {
   type UsedResource,
   type WithDocMetadata,
 } from "@supertoolmake/types"
-import chunk from "lodash/chunk"
+import chunk from "lodash/chunk.js"
 import type { DocumentListParams } from "nano"
 import { getRowParams } from "../../../db/utils"
 import sdk from "../.."

@@ -114,11 +114,12 @@ class TestConfiguration {
     }
   }
 
-  executeMiddleware() {
+  async executeMiddleware() {
     // import as late as possible for mocks
     jest.resetModules()
-    require("../../db").init()
-    const currentWorkspaceMiddleware = require("../currentWorkspace").currentWorkspaceMiddleware
+    const db = await import("../../db")
+    db.init()
+    const { currentWorkspaceMiddleware } = await import("../currentWorkspace")
     return currentWorkspaceMiddleware(this.ctx, this.next)
   }
 }

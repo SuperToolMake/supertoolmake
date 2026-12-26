@@ -1,15 +1,13 @@
-jest.mock("../src/utilities", () => {
-  const utilities = jest.requireActual("../src/utilities")
-  return {
-    ...utilities,
-    isBackendService: jest.fn().mockReturnValue(true),
-  }
-})
+import { jest } from "@jest/globals"
+import * as utilities from "../src/utilities"
 
-import { defaultJSSetup, encodeJSBinding, processStringSync } from "../src"
-import { isBackendService } from "../src/utilities"
+const mockedBackendService = jest.fn(() => true)
+jest.unstable_mockModule("../src/utilities", () => ({
+  ...utilities,
+  isBackendService: mockedBackendService,
+}))
 
-const mockedBackendService = jest.mocked(isBackendService)
+const { defaultJSSetup, encodeJSBinding, processStringSync } = await import("../src")
 
 const binding = encodeJSBinding("return 1")
 describe("confirm VM is available when expected and when not", () => {

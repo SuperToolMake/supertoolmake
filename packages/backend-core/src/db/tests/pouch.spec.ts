@@ -1,4 +1,4 @@
-require("../../../tests")
+import "../../../tests"
 
 import { getUrlInfo } from "../couch"
 

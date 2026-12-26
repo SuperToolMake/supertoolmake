@@ -10,7 +10,7 @@ import {
   type Row,
   type Table,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { CanSwitchTypes, SwitchableTypes, USERS_TABLE_SCHEMA } from "../../../constants"
 import { generateRowID, getRowParams, InternalTables } from "../../../db/utils"
 import { inputProcessing } from "../../../utilities/rowProcessor"

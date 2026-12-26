@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-const os = require("os")
-const exec = require("child_process").exec
+import os from "node:os"
+import { exec } from "node:child_process"
 const platform = os.platform()
 
 const windows = platform === "win32"

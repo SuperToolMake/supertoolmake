@@ -7,8 +7,6 @@ import { budibaseTempDir } from "../budibaseDir"
 import { shouldServeLocally, updateClientLibrary } from "./clientLibrary"
 import { TOP_LEVEL_PATH } from "./filesystem"
 
-export const NODE_MODULES_PATH = join(TOP_LEVEL_PATH, "node_modules")
-
 /**
  * Uploads the latest client library to the object store.
  * @param appId The ID of the app which is being created.
@@ -36,9 +34,7 @@ export const getComponentLibraryManifest = async (library: string) => {
     ]
     for (const path of paths) {
       if (fs.existsSync(path)) {
-        // always load from new so that updates are refreshed
-        delete require.cache[require.resolve(path)]
-        return require(path)
+        return JSON.parse(await fs.promises.readFile(path, "utf8"))
       }
     }
     throw new Error(`Unable to find ${filename} in development environment (may need to build).`)

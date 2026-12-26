@@ -39,8 +39,8 @@ import {
 } from "@supertoolmake/types"
 import jwt, { type Secret } from "jsonwebtoken"
 import supertest from "supertest"
+import { getServer } from "../../app"
 import { generateUserMetadataID, generateWorkspaceID } from "../../db/utils"
-import env from "../../environment"
 import { startup } from "../../startup"
 import { cleanup } from "../../utilities/fileSystem"
 import API from "./api"
@@ -92,9 +92,7 @@ export default class TestConfiguration {
 
   constructor(openServer = true) {
     if (openServer) {
-      // use a random port because it doesn't matter
-      env.PORT = "0"
-      this.server = require("../../app").getServer()
+      this.server = getServer()
       // we need the request for logging in, involves cookies, hard to fake
       this.request = supertest(this.server!)
       this.started = true
@@ -206,7 +204,7 @@ export default class TestConfiguration {
     if (this.server) {
       this.server.close()
     } else {
-      require("../../app").getServer().close()
+      getServer().close()
     }
     if (this.allWorkspaces) {
       cleanup(this.allWorkspaces.map((app) => app.appId))
@@ -825,5 +823,3 @@ export default class TestConfiguration {
     return await this._req(layoutController.save, config)
   }
 }
-
-module.exports = TestConfiguration

@@ -9,7 +9,7 @@ import {
   type TableRequest,
   type UserCtx,
 } from "@supertoolmake/types"
-import { isEqual } from "lodash"
+import isEqual from "lodash/isEqual.js"
 import { breakExternalTableId } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { inputProcessing } from "../../../utilities/rowProcessor"

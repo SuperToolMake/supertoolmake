@@ -9,7 +9,7 @@ import {
   type Table,
   type UserCtx,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
 import { breakExternalTableId, breakRowIdField } from "../../../integrations/utils"
 import sdk from "../../../sdk"
 import { inputProcessing, outputProcessing } from "../../../utilities/rowProcessor"

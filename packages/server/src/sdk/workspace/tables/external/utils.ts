@@ -9,7 +9,7 @@ import {
   type Table,
   TableSourceType,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import {
   foreignKeyStructure,
   generateForeignKey,

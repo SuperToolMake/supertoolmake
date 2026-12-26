@@ -4,7 +4,7 @@ import {
   type IntegrationBase,
   SourceName,
 } from "@supertoolmake/types"
-import cloneDeep from "lodash/cloneDeep"
+import cloneDeep from "lodash/cloneDeep.js"
 import sqlServer from "./microsoftSqlServer"
 import minio from "./minio"
 import mysql from "./mysql"

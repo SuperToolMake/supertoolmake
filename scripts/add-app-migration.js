@@ -1,7 +1,9 @@
-const fs = require("fs")
-const path = require("path")
+import fs from "node:fs"
+import path from "node:path"
+import yargs from "yargs"
+import { hideBin } from "yargs/helpers"
 
-const argv = require("yargs").demandOption(
+const argv = yargs(hideBin(process.argv)).demandOption(
   ["title"],
   "Please provide the required parameter: --title=[title]"
 ).argv
@@ -38,7 +40,10 @@ export default migration
     "migrations",
     `${migrationFilename}.ts`
   )
-  fs.writeFileSync(path.resolve(__dirname, newMigrationPath), template)
+  fs.writeFileSync(
+    path.resolve(import.meta.dirname, newMigrationPath),
+    template
+  )
 
   console.log(`New migration created: ${newMigrationPath}`)
 
@@ -46,7 +51,7 @@ export default migration
   const migrationsFilePath = path.join(migrationsDir, "migrations.ts")
 
   const migrationDir = fs.readdirSync(
-    path.join(__dirname, migrationsDir, "migrations")
+    path.join(import.meta.dirname, migrationsDir, "migrations")
   )
   const migrations = migrationDir
     .filter(m => m.endsWith(".ts"))
@@ -72,7 +77,7 @@ export default migration
   migrationFileContent += `]\n`
 
   fs.writeFileSync(
-    path.resolve(__dirname, migrationsFilePath),
+    path.resolve(import.meta.dirname, migrationsFilePath),
     migrationFileContent
   )
 

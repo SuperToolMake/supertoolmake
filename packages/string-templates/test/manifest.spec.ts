@@ -1,3 +1,6 @@
+import { jest } from "@jest/globals"
+import tk from "timekeeper"
+
 jest.mock("@budibase/handlebars-helpers/lib/math", () => {
   const actual = jest.requireActual("@budibase/handlebars-helpers/lib/math")
 
@@ -15,9 +18,8 @@ jest.mock("@budibase/handlebars-helpers/lib/uuid", () => {
   }
 })
 
-import tk from "timekeeper"
-import { defaultJSSetup, processString } from "../src/index"
-import { getParsedManifest, runJsHelpersTests } from "./utils"
+const { defaultJSSetup, processString } = await import("../src/index")
+const { getParsedManifest, runJsHelpersTests } = await import("./utils")
 
 tk.freeze("2021-01-21T12:00:00")
 

@@ -1,4 +1,5 @@
 import fs from "node:fs"
+import { join } from "node:path"
 
 export enum BundleType {
   HELPERS = "helpers",
@@ -19,7 +20,7 @@ export function loadBundle(type: BundleType) {
     return sourceCode
   }
 
-  sourceCode = fs.readFileSync(require.resolve(bundleSourceFile[type]), "utf-8")
+  sourceCode = fs.readFileSync(join(import.meta.dirname, bundleSourceFile[type]), "utf-8")
   bundleSourceCode[type] = sourceCode
   return sourceCode
 }

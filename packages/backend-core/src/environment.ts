@@ -2,15 +2,16 @@ import { createSecretKey } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { ServiceType } from "@supertoolmake/types"
-import { cloneDeep } from "lodash"
+import dotenv from "dotenv"
+import cloneDeep from "lodash/cloneDeep.js"
 
 const TOP_LEVEL_PATH =
   process.env.TOP_LEVEL_PATH ||
   process.env.SERVER_TOP_LEVEL_PATH ||
-  resolve(join(__dirname, "..", "..", ".."))
+  resolve(join(import.meta.dirname, "..", "..", ".."))
 let LOADED = false
 if (!LOADED && isDev() && !isTest()) {
-  require("dotenv").config({
+  dotenv.config({
     path: join(TOP_LEVEL_PATH, ".env"),
   })
   LOADED = true

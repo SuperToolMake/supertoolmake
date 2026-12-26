@@ -5,8 +5,8 @@ import {
   PermissionLevel,
   PermissionType,
 } from "@supertoolmake/types"
-import flatten from "lodash/flatten"
-import cloneDeep from "lodash/fp/cloneDeep"
+import flatten from "lodash/flatten.js"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 
 export { PermissionLevel, PermissionType } from "@supertoolmake/types"
 

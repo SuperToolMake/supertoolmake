@@ -1,33 +1,16 @@
-#!/usr/bin/node
+#!/usr/bin/env node
 
-const start = Date.now()
-
-const fs = require("fs")
-const { readdir, copyFile, mkdir } = require("node:fs/promises")
-const path = require("path")
-const { createRequire } = require("node:module")
-
-const { build } = require("esbuild")
-const { loadTsConfig } = require("load-tsconfig")
-
-const {
-  default: TsconfigPathsPlugin,
-} = require("@esbuild-plugins/tsconfig-paths")
-const { nodeExternalsPlugin } = require("esbuild-node-externals")
-
-// Prefer dependencies from the current workspace (process.cwd()), so the
-// Svelte compiler version matches the runtime used by that package.
-const localRequire = createRequire(path.join(process.cwd(), "package.json"))
-function requireWorkspace(moduleName) {
-  try {
-    return localRequire(moduleName)
-  } catch {
-    return require(moduleName)
-  }
-}
-
-const { compile, preprocess } = requireWorkspace("svelte/compiler")
-const sveltePreprocess = requireWorkspace("svelte-preprocess")
+import fs from "node:fs"
+import { readdir, copyFile, mkdir } from "node:fs/promises"
+import path from "node:path"
+import { TsconfigPathsPlugin } from "@esbuild-plugins/tsconfig-paths"
+import { build } from "esbuild"
+import { nodeExternalsPlugin } from "esbuild-node-externals"
+import { loadTsConfig } from "load-tsconfig"
+import { compile, preprocess } from "svelte/compiler"
+import sveltePreprocess from "svelte-preprocess"
+import yargs from "yargs"
+import { hideBin } from "yargs/helpers"
 
 const svelteCompilePlugin = {
   name: "svelteCompile",
@@ -71,9 +54,10 @@ const svelteCompilePlugin = {
   },
 }
 
-let { argv } = require("yargs")
+const argv = yargs(hideBin(process.argv)).parseSync()
 
-async function runBuild(entry, outfile) {
+export default async function runBuild({ entry, outfile, copyAssets = true }) {
+  const start = Date.now()
   const isDev = !process.env.CI
 
   console.log(`Building in mode dev mode: ${isDev}`)
@@ -121,12 +105,13 @@ async function runBuild(entry, outfile) {
   await mkdir("dist", { recursive: true })
 
   const hbsFiles = (async () => {
-    const dir = await readdir("./", { recursive: true })
+    if (!copyAssets) return
+    const dir = await readdir("src", { recursive: true })
     const files = dir.filter(
       entry => entry.endsWith(".hbs") || entry.endsWith("ivm.bundle.js")
     )
     const fileCopyPromises = files.map(file =>
-      copyFile(file, `dist/${path.basename(file)}`)
+      copyFile(path.join("src", file), `dist/${path.basename(file)}`)
     )
 
     await Promise.all(fileCopyPromises)
@@ -135,6 +120,13 @@ async function runBuild(entry, outfile) {
   const mainBuild = build({
     ...sharedConfig,
     platform: "node",
+    format: "esm",
+    // Bundled CommonJS dependencies still load Node built-ins at runtime.
+    banner: argv.shared
+      ? undefined
+      : {
+          js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url)',
+        },
     outfile,
   })
 
@@ -142,7 +134,7 @@ async function runBuild(entry, outfile) {
 
   if (isDev) {
     fs.writeFileSync(
-      `dist/${path.basename(outfile)}.meta.json`,
+      `${outfile}.meta.json`,
       JSON.stringify((await mainBuild).metafile)
     )
   }
@@ -153,10 +145,8 @@ async function runBuild(entry, outfile) {
   )
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   const entry = argv["e"] || "./src/index.ts"
   const outfile = `dist/${entry.split("/").pop().replace(".ts", ".js")}`
-  runBuild(entry, outfile)
-} else {
-  module.exports = runBuild
+  await runBuild({ entry, outfile })
 }

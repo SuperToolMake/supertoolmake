@@ -8,7 +8,7 @@ import {
   users,
 } from "@supertoolmake/backend-core"
 import type { ContextUser, User, UserCtx } from "@supertoolmake/types"
-import cloneDeep from "lodash/cloneDeep"
+import cloneDeep from "lodash/cloneDeep.js"
 import { getGlobalIDFromUserMetadataID } from "../db/utils"
 import { stripSensitiveUserFields } from "./sensitiveUserFields"
 

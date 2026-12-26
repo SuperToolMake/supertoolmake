@@ -37,7 +37,7 @@ describe("ObjectStore S3 client configuration", () => {
     process.env = { ...originalEnv }
   })
 
-  const getObjectStore = (envOverrides: Record<string, string | undefined>) => {
+  const getObjectStore = async (envOverrides: Record<string, string | undefined>) => {
     // Set environment variables before importing
     for (const [key, value] of Object.entries(envOverrides)) {
       if (value === undefined) {
@@ -50,13 +50,13 @@ describe("ObjectStore S3 client configuration", () => {
     // Re-import to pick up new env values
     jest.resetModules()
     s3ConstructorCalls = []
-    const { ObjectStore } = require("../objectStore")
+    const { ObjectStore } = await import("../objectStore")
     return ObjectStore
   }
 
   describe("S3_IGNORE_SELF_SIGNED", () => {
-    it("should not configure custom request handler when S3_IGNORE_SELF_SIGNED is not set", () => {
-      const ObjectStore = getObjectStore({
+    it("should not configure custom request handler when S3_IGNORE_SELF_SIGNED is not set", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -70,8 +70,8 @@ describe("ObjectStore S3 client configuration", () => {
       expect(s3ConstructorCalls[0].requestHandler).toBeUndefined()
     })
 
-    it("should not configure custom request handler when S3_IGNORE_SELF_SIGNED is 'false'", () => {
-      const ObjectStore = getObjectStore({
+    it("should not configure custom request handler when S3_IGNORE_SELF_SIGNED is 'false'", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -85,8 +85,8 @@ describe("ObjectStore S3 client configuration", () => {
       expect(s3ConstructorCalls[0].requestHandler).toBeUndefined()
     })
 
-    it("should configure custom request handler when S3_IGNORE_SELF_SIGNED is 'true'", () => {
-      const ObjectStore = getObjectStore({
+    it("should configure custom request handler when S3_IGNORE_SELF_SIGNED is 'true'", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -105,8 +105,8 @@ describe("ObjectStore S3 client configuration", () => {
       ).toBe(false)
     })
 
-    it("should work with HTTPS endpoints when S3_IGNORE_SELF_SIGNED is enabled", () => {
-      const ObjectStore = getObjectStore({
+    it("should work with HTTPS endpoints when S3_IGNORE_SELF_SIGNED is enabled", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -121,8 +121,8 @@ describe("ObjectStore S3 client configuration", () => {
       expect(s3ConstructorCalls[0].requestHandler).toBeDefined()
     })
 
-    it("should still configure request handler even for HTTP endpoints when S3_IGNORE_SELF_SIGNED is enabled", () => {
-      const ObjectStore = getObjectStore({
+    it("should still configure request handler even for HTTP endpoints when S3_IGNORE_SELF_SIGNED is enabled", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -139,8 +139,8 @@ describe("ObjectStore S3 client configuration", () => {
   })
 
   describe("endpoint configuration", () => {
-    it("should set endpoint from MINIO_URL", () => {
-      const ObjectStore = getObjectStore({
+    it("should set endpoint from MINIO_URL", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",
@@ -154,8 +154,8 @@ describe("ObjectStore S3 client configuration", () => {
       expect(s3ConstructorCalls[0].endpoint).toBe("https://custom-s3.example.com:9000")
     })
 
-    it("should not set endpoint when MINIO_URL is not defined", () => {
-      const ObjectStore = getObjectStore({
+    it("should not set endpoint when MINIO_URL is not defined", async () => {
+      const ObjectStore = await getObjectStore({
         MINIO_ACCESS_KEY: "test-access-key",
         MINIO_SECRET_KEY: "test-secret-key",
         AWS_REGION: "us-east-1",

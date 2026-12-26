@@ -11,7 +11,7 @@ import {
   SSOProviderType,
   type User,
 } from "@supertoolmake/types"
-import sample from "lodash/sample"
+import sample from "lodash/sample.js"
 import { email, uuid } from "./common"
 import { generator } from "./generator"
 import * as users from "./users"

@@ -1,6 +1,6 @@
-const fs = require("fs")
-const path = require("path")
-const semver = require("semver")
+import fs from "node:fs"
+import path from "node:path"
+import semver from "semver"
 
 // Get the version argument from the command line
 const version = process.argv[2]
@@ -9,7 +9,7 @@ if (!version) {
   process.exit(1)
 }
 
-const packagesDir = path.join(__dirname, "..", "packages")
+const packagesDir = path.join(import.meta.dirname, "..", "packages")
 
 // Enumerate the workspaces locally instead of relying on `yarn workspaces info`,
 // which was removed in Yarn 4

@@ -1,6 +1,6 @@
 import { HTTPError } from "@supertoolmake/backend-core"
 import { IncludeRelationship, Operation, type Row, type Table } from "@supertoolmake/types"
-import cloneDeep from "lodash/fp/cloneDeep"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { handleRequest } from "../../../api/controllers/row/external"
 import { breakRowIdField } from "../../../integrations/utils"
 import { inputProcessing, outputProcessing } from "../../../utilities/rowProcessor"

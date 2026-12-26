@@ -1,3 +1,4 @@
+import { createServer } from "node:net"
 import type { AddressObject, ParsedMail } from "mailparser"
 import { simpleParser } from "mailparser"
 import type { SMTPServerOptions, SMTPServerSession } from "smtp-server"
@@ -9,7 +10,7 @@ import type TestConfiguration from "../TestConfiguration"
  */
 export function mock() {
   const sendMailMock = jest.fn()
-  const nodemailer = require("nodemailer")
+  const nodemailer = jest.requireMock("nodemailer")
   nodemailer.createTransport.mockReturnValue({
     sendMail: sendMailMock,
     verify: jest.fn(),
@@ -62,13 +63,18 @@ export interface MailserverConfig extends SMTPServerOptions {
 
 export function getUnusedPort(): Promise<number> {
   return new Promise((resolve, reject) => {
-    const server = require("node:net").createServer()
+    const server = createServer()
     server.unref()
     server.on("error", reject)
     server.listen(0, () => {
-      const port = server.address().port
+      const address = server.address()
+      if (!address || typeof address === "string") {
+        server.close()
+        reject(new Error("Expected a TCP address"))
+        return
+      }
       server.close(() => {
-        resolve(port)
+        resolve(address.port)
       })
     })
   })

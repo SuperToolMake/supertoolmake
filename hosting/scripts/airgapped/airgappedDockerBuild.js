@@ -1,6 +1,6 @@
-const fs = require("fs")
-const { execSync } = require("child_process")
-const path = require("path")
+import fs from "node:fs"
+import { execSync } from "node:child_process"
+import path from "node:path"
 
 const IS_SINGLE_IMAGE = process.env.SINGLE_IMAGE
 
@@ -25,11 +25,11 @@ const FILES = {
 	ENV: ".env"
 }
 
-const OUTPUT_DIR = path.join(__dirname, "../", "bb-airgapped")
+const OUTPUT_DIR = path.join(import.meta.dirname, "../", "bb-airgapped")
 
 function copyFile(file) {
 	fs.copyFileSync(
-		path.join(__dirname, "../", "../", file), 
+		path.join(import.meta.dirname, "../", "../", file),
 		path.join(OUTPUT_DIR, file)
 	)
 }

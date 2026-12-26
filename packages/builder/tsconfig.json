@@ -4,7 +4,7 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["@testing-library/jest-dom"],
+    "types": ["@testing-library/jest-dom/vitest"],
     "baseUrl": ".",
     "paths": {
       "@supertoolmake/*": [

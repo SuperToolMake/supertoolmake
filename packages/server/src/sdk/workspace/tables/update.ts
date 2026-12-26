@@ -1,6 +1,6 @@
 import { context } from "@supertoolmake/backend-core"
 import type { RenameColumn, Table } from "@supertoolmake/types"
-import { cloneDeep } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
 import type { DocumentInsertResponse } from "nano"
 import { isExternalTableID } from "../../../integrations/utils"
 import sdk from "../../index"

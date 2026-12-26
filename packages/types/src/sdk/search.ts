@@ -1,5 +1,5 @@
 import type { Knex } from "knex"
-import isPlainObject from "lodash/isPlainObject"
+import isPlainObject from "lodash/isPlainObject.js"
 import type { SortOrder, SortType } from "../api"
 import type { Datasource, DocumentType, Row, Table } from "../documents"
 import type { Operation } from "./datasources"

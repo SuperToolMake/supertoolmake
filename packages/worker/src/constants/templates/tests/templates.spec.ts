@@ -25,7 +25,7 @@ describe("Loading yaml email templates", () => {
   })
 
   it("should ignore an invalid path", async () => {
-    const testPath = join(__dirname, `./email_templates_wrong_path.yaml`)
+    const testPath = join(import.meta.dirname, `./email_templates_wrong_path.yaml`)
 
     await config.doInTenant(async () => {
       loadTemplateConfig(testPath)
@@ -44,7 +44,7 @@ describe("Loading yaml email templates", () => {
 
   it("should ignore empty contents", async () => {
     // Valid path but its empty.
-    const testPath = join(__dirname, `./email_templates_empty.yaml`)
+    const testPath = join(import.meta.dirname, `./email_templates_empty.yaml`)
 
     await config.doInTenant(async () => {
       await loadTemplateConfig(testPath)
@@ -57,7 +57,7 @@ describe("Loading yaml email templates", () => {
   })
 
   it("should detect and ignore invalid yaml content", async () => {
-    const testPath = join(__dirname, `./email_templates_invalid.yaml`)
+    const testPath = join(import.meta.dirname, `./email_templates_invalid.yaml`)
 
     await config.doInTenant(async () => {
       await loadTemplateConfig(testPath)
@@ -74,7 +74,7 @@ describe("Loading yaml email templates", () => {
 
   it("should process valid yaml content", async () => {
     // welcome and custom modified, invitation was excluded
-    const testPath = join(__dirname, `./email_templates.yaml`)
+    const testPath = join(import.meta.dirname, `./email_templates.yaml`)
 
     const templatesBeforeResp = await config.api.templates.getTemplate()
     const templatesBefore = templatesBeforeResp.body.reduce((acc: Record<string, any>, t: any) => {
@@ -123,7 +123,7 @@ describe("Loading yaml email templates", () => {
 
   it("should only update template docs when the contents has changed", async () => {
     // welcome and custom modified, invitation was excluded
-    const testPath = join(__dirname, `./email_templates.yaml`)
+    const testPath = join(import.meta.dirname, `./email_templates.yaml`)
 
     const templatesBeforeResp = await config.api.templates.getTemplate()
     const templatesBefore = templatesBeforeResp.body.reduce((acc: Record<string, any>, t: any) => {

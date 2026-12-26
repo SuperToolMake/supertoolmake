@@ -1,6 +1,7 @@
 {
   "name": "@supertoolmake/shared-core",
   "private": true,
+  "type": "module",
   "version": "0.0.0",
   "description": "Shared data utils",
   "main": "dist/index.js",
@@ -10,11 +11,11 @@
   "license": "GPL-3.0",
   "scripts": {
     "prebuild": "rimraf dist/",
-    "build": "node ../../scripts/build.js && yarn build:types",
+    "build": "node ../../scripts/build.js --shared && yarn build:types",
     "build:dev": "yarn prebuild && tsc --build --watch --preserveWatchOutput",
     "build:types": " tsc -p tsconfig.build.json --emitDeclarationOnly --paths null",
     "check:types": "tsc -p tsconfig.json --noEmit --paths null",
-    "test": "jest",
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules ${NODE_OPTIONS:-}\" jest",
     "test:watch": "yarn test --watchAll"
   },
   "dependencies": {

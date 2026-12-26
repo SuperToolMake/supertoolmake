@@ -374,7 +374,6 @@ describe("REST Integration", () => {
     })
 
     it("should allow encoded form data", () => {
-      const { URLSearchParams } = require("node:url")
       const output = integration.addBody("encoded", input, {})
       expect(output.body instanceof URLSearchParams).toEqual(true)
       expect(output.body!.toString()).toEqual("a=1&b=2")
@@ -1074,7 +1073,7 @@ describe("REST Integration", () => {
       try {
         process.env.REST_REJECT_UNAUTHORIZED = "false"
         // Force environment module to re-evaluate
-        const environment = require("../../environment").default
+        const { default: environment } = await import("../../environment")
         environment._set("REST_REJECT_UNAUTHORIZED", false)
 
         queueJsonResponse(
@@ -1096,7 +1095,7 @@ describe("REST Integration", () => {
         } else {
           delete process.env.REST_REJECT_UNAUTHORIZED
         }
-        const environment = require("../../environment").default
+        const { default: environment } = await import("../../environment")
         environment._set("REST_REJECT_UNAUTHORIZED", true)
       }
     })
@@ -1122,7 +1121,7 @@ describe("REST Integration", () => {
       const originalEnv = process.env.REST_REJECT_UNAUTHORIZED
       try {
         process.env.REST_REJECT_UNAUTHORIZED = "true"
-        const environment = require("../../environment").default
+        const { default: environment } = await import("../../environment")
         environment._set("REST_REJECT_UNAUTHORIZED", true)
 
         queueJsonResponse(
@@ -1146,7 +1145,7 @@ describe("REST Integration", () => {
         } else {
           delete process.env.REST_REJECT_UNAUTHORIZED
         }
-        const environment = require("../../environment").default
+        const { default: environment } = await import("../../environment")
         environment._set("REST_REJECT_UNAUTHORIZED", true)
       }
     })

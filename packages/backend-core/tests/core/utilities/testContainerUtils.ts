@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process"
-import { cloneDeep } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
 import type { GenericContainer, StartedTestContainer } from "testcontainers"
 
 const IPV4_PORT_REGEX = /0\.0\.0\.0:(\d+)->(\d+)\/tcp/g

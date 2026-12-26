@@ -1,14 +1,13 @@
 import zlib from "node:zlib"
 import Router from "@koa/router"
 import { auth, env as coreEnv, env as envCore, middleware } from "@supertoolmake/backend-core"
+import compress from "koa-compress"
 import { cleanupMiddleware as cleanup } from "../middleware/cleanup"
 import { currentWorkspaceMiddleware as currentWorkspace } from "../middleware/currentWorkspace"
 import { getState } from "../startup"
 import { assetRoutes, mainRoutes, publicRoutes, staticRoutes } from "./routes"
 
 export { shutdown } from "./routes/public"
-
-const compress = require("koa-compress")
 
 export const router: Router = new Router()
 
