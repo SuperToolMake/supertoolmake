@@ -392,4 +392,11 @@ onDestroy(() => {
   .add-component.active {
     transform: rotate(-45deg);
   }
+  :global(html.spectrum--light) .add-component {
+    background: var(--spectrum-semantic-cta-color-background-default);
+    color: var(--spectrum-global-color-gray-900);
+  }
+  :global(html.spectrum--light) .add-component:hover {
+    background: var(--spectrum-semantic-cta-color-background-hover);
+  }
 </style>
