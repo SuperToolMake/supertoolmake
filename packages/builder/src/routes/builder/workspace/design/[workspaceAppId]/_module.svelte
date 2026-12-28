@@ -18,7 +18,9 @@ const fallback = () => {
   goto("../new")
 }
 
-$: if ($params.workspaceAppId && !appExists) {
+$: if (appExists) {
+  workspaceAppStore.select($params.workspaceAppId)
+} else if ($params.workspaceAppId) {
   goto("../../design", {}, { mode: "replace" })
 }
 
@@ -27,12 +29,7 @@ $: if (appExists && $params.screenId && !appScreens.some((s) => s._id === $param
 }
 
 onMount(() => {
-  if (!appExists) {
-    return
-  }
-
-  workspaceAppStore.select($params.workspaceAppId)
-  if (!$params.screenId) {
+  if (appExists && !$params.screenId) {
     fallback()
   }
 })

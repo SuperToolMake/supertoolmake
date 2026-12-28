@@ -1,4 +1,6 @@
 import { render } from "@testing-library/svelte"
+import { tick } from "svelte"
+import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { initialise, screenStore, workspaceAppStore } from "@/stores/builder"
 import { createAppPackageResponse, getScreenFixture } from "@/stores/builder/tests/fixtures"
@@ -9,11 +11,16 @@ const { navigate, fetchApps } = vi.hoisted(() => ({
   fetchApps: vi.fn(),
 }))
 
+const originalRoute = { workspaceAppId: "test-app", screenId: "screen_original" }
+const route = writable(originalRoute)
+
 vi.mock("@roxi/routify", async () => {
   const { readable } = await import("svelte/store")
   return {
     goto: readable(navigate),
-    params: readable({ workspaceAppId: "test-app", screenId: "screen_original" }),
+    get params() {
+      return route
+    },
   }
 })
 
@@ -35,13 +42,28 @@ vi.mock("@/api", () => ({
 const app = { _id: "test-app", name: "Original" }
 const screen = { ...getScreenFixture().json(), _id: "screen_original" }
 
-describe("Workspace app navigation after an import", () => {
+describe("Workspace app navigation", () => {
   beforeEach(async () => {
     navigate.mockClear()
+    route.set(originalRoute)
     fetchApps.mockResolvedValue({ workspaceApps: [app] })
     await workspaceAppStore.fetch()
     screenStore.syncAppScreens(createAppPackageResponse([screen]))
     render(WorkspaceAppLayout)
+  })
+
+  it("selects the new app and its screen list when navigating between apps", async () => {
+    const otherApp = { _id: "another-app", name: "Another" }
+    const otherScreen = { ...screen, _id: "screen_other", workspaceAppId: otherApp._id }
+    fetchApps.mockResolvedValue({ workspaceApps: [app, otherApp] })
+    await workspaceAppStore.fetch()
+    screenStore.syncAppScreens(createAppPackageResponse([screen, otherScreen]))
+
+    route.set({ workspaceAppId: otherApp._id, screenId: otherScreen._id })
+    await tick()
+
+    expect(get(workspaceAppStore).selectedWorkspaceApp?.screens).toEqual([otherScreen])
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it("returns to Apps when the update replaces the open app", async () => {
