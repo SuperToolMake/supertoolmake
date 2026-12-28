@@ -1,35 +1,39 @@
 <script lang="ts">
-import { goto, params } from "@roxi/routify"
-import { onMount } from "svelte"
+import { params } from "@roxi/routify"
+import { writable } from "svelte/store"
 import TopBar from "@/components/common/TopBar.svelte"
-import { builderStore, componentStore, screenStore, workspaceAppStore } from "@/stores/builder"
+import {
+  builderStore,
+  componentStore,
+  componentTreeSearchStore,
+  screenStore,
+  selectedComponent,
+  selectedScreen,
+  workspaceAppStore,
+} from "@/stores/builder"
+import { rememberComponent } from "@/stores/builder/componentSelections"
+import { setAddComponentPanel } from "./_components/addComponentPanel"
 import AppPanel from "./_components/AppPanel.svelte"
 import LeftPanel from "./_components/LeftPanel.svelte"
 
-$goto
-$params
+const isAddingComponent = setAddComponentPanel(writable(false))
 
-const navigateToComponent = (componentId: string | undefined) => {
-  if (!componentId) {
-    return
-  }
-  $goto("./[componentId]", { componentId })
+$: screenStore.select($params.screenId)
+$: if ($selectedScreen?._id && !$selectedComponent) {
+  componentStore.select(`${$selectedScreen._id}-screen`)
 }
 
-const validate = (id: string) => $screenStore.screens.some((screen) => screen._id === id)
-
-$: navigateToComponent($componentStore.selectedComponentId)
-
-onMount(() => {
-  const screenId = $params.screenId
-  if (validate(screenId)) {
-    screenStore.select(screenId)
-    const componentId = $params.componentId
-    if (!componentId) {
-      componentStore.select(`${screenId}-screen`)
-    }
-  }
-})
+$: screenId = $screenStore.selectedScreenId
+$: componentId = $componentStore.selectedComponentId
+$: if (screenId && componentId) {
+  rememberComponent({ screenId, componentId })
+}
+$: if (componentId) {
+  $isAddingComponent = false
+}
+$: if ($isAddingComponent) {
+  componentTreeSearchStore.clearSearch()
+}
 </script>
 
 <div class="design" class:resizing-panel={$builderStore.isResizingPanel}>

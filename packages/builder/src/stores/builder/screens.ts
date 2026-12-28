@@ -14,10 +14,11 @@ import {
 import { cloneDeep } from "lodash/fp"
 import { derived, get } from "svelte/store"
 import { API } from "@/api"
-import { findAllMatchingComponents } from "@/helpers/components"
+import { findAllMatchingComponents, findComponent } from "@/helpers/components"
 import { createHistoryStore, type HistoryStore } from "@/stores/builder/history"
 import { BudiStore } from "../BudiStore"
 import { appStore } from "./app"
+import { componentSelections, rememberComponent } from "./componentSelections"
 import { componentStore } from "./components"
 import { layoutStore } from "./layouts"
 import { previewStore } from "./preview"
@@ -122,7 +123,7 @@ export class ScreenStore extends BudiStore<ScreenState> {
     }
 
     // Check screen isn't already selected
-    if (state.selectedScreenId === screen._id) {
+    if (state.selectedScreenId === screen._id && get(componentStore).selectedComponentId) {
       return
     }
 
@@ -131,6 +132,11 @@ export class ScreenStore extends BudiStore<ScreenState> {
       state.selectedScreenId = screen._id
       return state
     })
+
+    const savedId = get(componentSelections)[screenId]
+    const canRestore =
+      savedId === `${screenId}-navigation` || (savedId && findComponent(screen.props, savedId))
+    componentStore.select(canRestore ? savedId : `${screenId}-screen`)
 
     // If this is a PDF screen, ensure we're on desktop
     if (screen.variant === ScreenVariant.PDF && get(previewStore).previewDevice !== "desktop") {
@@ -255,7 +261,7 @@ export class ScreenStore extends BudiStore<ScreenState> {
 
         componentStore.update((state) => ({
           ...state,
-          selectedComponentId: savedScreen.props._id,
+          selectedComponentId: `${savedScreen._id}-screen`,
         }))
       }
 
@@ -349,6 +355,9 @@ export class ScreenStore extends BudiStore<ScreenState> {
     await appStore.refreshAppNav()
     await workspaceAppStore.refresh()
     const deletedIds = screensToDelete.map((screen) => screen._id)
+    if (screen._id) {
+      rememberComponent({ screenId: screen._id })
+    }
     const routesResponse = await API.fetchAppRoutes()
     this.update((state) => {
       // Remove deleted screens from state

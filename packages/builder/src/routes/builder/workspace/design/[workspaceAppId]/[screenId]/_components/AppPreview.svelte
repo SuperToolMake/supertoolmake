@@ -3,7 +3,6 @@ import { Body, Heading, Icon, Layout, notifications } from "@supertoolmake/bbui"
 import { ClientAppSkeleton } from "@supertoolmake/frontend-core"
 import ErrorSVG from "@supertoolmake/frontend-core/assets/error.svg?raw"
 import { getThemeClassNames, ThemeClassPrefix } from "@supertoolmake/shared-core"
-import { goto, isActive } from "@roxi/routify"
 import { onDestroy, onMount } from "svelte"
 import { get } from "svelte/store"
 import ConfirmDialog from "@/components/common/ConfirmDialog.svelte"
@@ -13,7 +12,6 @@ import {
   builderStore,
   componentStore,
   componentTreeNodesStore,
-  componentTreeSearchStore,
   hoverStore,
   navigationStore,
   previewStore,
@@ -22,10 +20,9 @@ import {
   snippets,
   themeStore,
 } from "@/stores/builder"
+import { getAddComponentPanel } from "./addComponentPanel"
 
-$goto
-$isActive
-$goto
+const isAddingComponent = getAddComponentPanel()
 let iframe
 let layout
 let screen
@@ -170,12 +167,7 @@ const cancelDeleteComponent = () => {
 }
 
 const toggleAddComponent = () => {
-  componentTreeSearchStore.clearSearch()
-  if ($isActive(`./[componentId]`, { componentId: "new" })) {
-    $goto(`./[componentId]`, { componentId: selectedComponentId })
-  } else {
-    $goto(`./[componentId]`, { componentId: "new" })
-  }
+  $isAddingComponent = !$isAddingComponent
 }
 
 $: screen = $selectedScreen
@@ -212,11 +204,6 @@ $: previewData = {
 // Refresh the preview when required
 $: json = JSON.stringify(previewData)
 $: refreshContent(json)
-
-// Determine if the add component menu is active
-$: isAddingComponent = $isActive(`./[componentId]`, {
-  componentId: "new",
-})
 
 // Register handler to send custom to the preview
 $: sendPreviewEvent = (name, payload) => {
@@ -277,7 +264,7 @@ onDestroy(() => {
   <div class="underlay"></div>
   <div
     class="add-component"
-    class:active={isAddingComponent}
+    class:active={$isAddingComponent}
     on:click={toggleAddComponent}
   >
     <Icon size="XL" name="plus">Component</Icon>

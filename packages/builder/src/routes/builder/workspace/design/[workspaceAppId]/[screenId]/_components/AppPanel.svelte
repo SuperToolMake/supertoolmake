@@ -1,6 +1,7 @@
 <script lang="ts">
 import { ActionButton, Divider, Icon, Toggle } from "@supertoolmake/bbui"
 import { PublishResourceState, ScreenVariant } from "@supertoolmake/types"
+import { goto as gotoStore, params } from "@roxi/routify"
 import PublishStatusBadge from "@/components/common/PublishStatusBadge.svelte"
 import UndoRedoControl from "@/components/common/UndoRedoControl.svelte"
 import {
@@ -16,6 +17,26 @@ import ScreenErrorsButton from "./ScreenErrorsButton.svelte"
 import ThemeSettings from "./Theme/ThemeSettings.svelte"
 
 let changingStatus = false
+
+$: goto = $gotoStore
+$: routeScreenId = $params.screenId
+
+const applyHistory = async (action: () => Promise<void>) => {
+  await action()
+  const screen = $selectedScreen
+  if (screen?._id && screen.workspaceAppId && screen._id !== routeScreenId) {
+    goto("/builder/workspace/design/[workspaceAppId]/[screenId]", {
+      workspaceAppId: screen.workspaceAppId,
+      screenId: screen._id,
+    })
+  }
+}
+
+const screenHistory = {
+  ...screenStore.history,
+  undo: () => applyHistory(screenStore.history.undo),
+  redo: () => applyHistory(screenStore.history.redo),
+}
 
 const previewApp = () => {
   previewStore.showPreview(true)
@@ -72,7 +93,7 @@ $: toggleValue = selectedWorkspaceApp?.publishStatus.state === PublishResourceSt
         </div>
       </div>
       <div class="header-right">
-        <UndoRedoControl store={screenStore.history} />
+        <UndoRedoControl store={screenHistory} />
         <div class="divider-container">
           <Divider size="S" vertical />
         </div>

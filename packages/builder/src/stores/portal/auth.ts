@@ -9,6 +9,7 @@ import { get } from "svelte/store"
 import { API } from "@/api"
 import { BudiStore } from "@/stores/BudiStore"
 import { reset as resetBuilderStores } from "@/stores/builder"
+import { componentSelections } from "@/stores/builder/componentSelections"
 import { admin } from "./admin"
 
 interface PortalAuthStore {
@@ -33,6 +34,9 @@ class AuthStore extends BudiStore<PortalAuthStore> {
   }
 
   setUser(user?: GetGlobalSelfResponse, sessionTerminated = false) {
+    if (!user) {
+      componentSelections.set({})
+    }
     this.set({
       loaded: true,
       user: user,

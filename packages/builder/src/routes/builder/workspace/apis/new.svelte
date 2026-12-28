@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Body, Button, Modal, notifications } from "@supertoolmake/bbui"
+import { Body, Icon, Modal, notifications } from "@supertoolmake/bbui"
 import { goto as gotoStore } from "@roxi/routify"
 import IntegrationIcon from "@/components/backend/DatasourceNavigator/IntegrationIcon.svelte"
 import CreationPage from "@/components/common/CreationPage.svelte"
@@ -60,7 +60,13 @@ $: disabled = externalDatasourceLoading
           size="32"
         />
       </DatasourceOption>
-      <Button secondary on:click={() => restImportModal.show()}>Import</Button>
+      <DatasourceOption
+        on:click={() => restImportModal.show()}
+        title="Import"
+        {disabled}
+      >
+        <Icon name="upload-simple" size="XL" hidden />
+      </DatasourceOption>
     </div>
   {/if}
   {#if otherNonSqlIntegrations.length > 0}

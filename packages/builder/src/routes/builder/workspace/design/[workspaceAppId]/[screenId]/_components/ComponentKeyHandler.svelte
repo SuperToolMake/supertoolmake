@@ -1,6 +1,5 @@
 <script>
 import { notifications } from "@supertoolmake/bbui"
-import { goto, isActive } from "@roxi/routify"
 import { onMount } from "svelte"
 import ConfirmDialog from "@/components/common/ConfirmDialog.svelte"
 import { findComponent, getChildIdsForComponent } from "@/helpers/components"
@@ -10,9 +9,9 @@ import {
   selectedComponent,
   selectedScreen,
 } from "@/stores/builder"
+import { getAddComponentPanel } from "./addComponentPanel"
 
-$goto
-$isActive
+const isAddingComponent = getAddComponentPanel()
 
 let confirmDeleteDialog
 let confirmEjectDialog
@@ -49,7 +48,7 @@ const keyHandlers = {
     }
   },
   "Ctrl+Enter": () => {
-    $goto(`./[componentId]/new`, { componentId: "new" })
+    $isAddingComponent = true
   },
   Delete: (component) => {
     // Don't show confirmation for the screen itself
@@ -87,9 +86,7 @@ const keyHandlers = {
     componentTreeNodesStore.collapseNodes(childIds)
   },
   Escape: () => {
-    if ($isActive(`./:componentId/new`)) {
-      $goto(`./${$componentStore.selectedComponentId}`)
-    }
+    $isAddingComponent = false
   },
 }
 

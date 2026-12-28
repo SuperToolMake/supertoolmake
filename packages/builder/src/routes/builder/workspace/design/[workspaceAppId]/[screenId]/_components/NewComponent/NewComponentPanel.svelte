@@ -1,11 +1,11 @@
 <script>
 import { Body, Icon, Layout, notifications, Search } from "@supertoolmake/bbui"
-import { goto as gotoStore } from "@roxi/routify"
 import { onMount } from "svelte"
 import NewPill from "@/components/common/NewPill.svelte"
 import Panel from "@/components/design/Panel.svelte"
 import { findComponentPath } from "@/helpers/components"
 import { componentStore, previewStore, selectedComponent, selectedScreen } from "@/stores/builder"
+import { getAddComponentPanel } from "../addComponentPanel"
 import { getComponentStructure } from "./componentStructure"
 
 const getAllowedComponents = (allComponents, screen, component) => {
@@ -171,7 +171,7 @@ const onDragEnd = () => {
   previewStore.stopDrag()
 }
 
-$: goto = $gotoStore
+const isAddingComponent = getAddComponentPanel()
 
 // Smallest possible 1x1 transparent GIF
 const ghost = new Image(1, 1)
@@ -216,7 +216,7 @@ onMount(() => {
 <Panel
   title="Add component"
   showCloseButton
-  onClickCloseButton={() => goto("../")}
+  onClickCloseButton={() => ($isAddingComponent = false)}
   borderLeft
   wide
 >

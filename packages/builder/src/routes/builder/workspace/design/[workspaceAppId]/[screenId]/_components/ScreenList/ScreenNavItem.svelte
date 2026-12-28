@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Helpers, Icon, Modal, notifications } from "@supertoolmake/bbui"
 import type { Screen } from "@supertoolmake/types"
+import { goto as gotoStore } from "@roxi/routify"
 import ConfirmDialog from "@/components/common/ConfirmDialog.svelte"
 import NavItem from "@/components/common/NavItem.svelte"
 import ScreenDetailsModal from "@/components/design/ScreenDetailsModal.svelte"
@@ -16,6 +17,15 @@ export let deletionAllowed: boolean
 let confirmDeleteDialog: ConfirmDialog
 let screenDetailsModal: Modal
 
+$: goto = $gotoStore
+
+const openScreen = (screen: Screen) => {
+  goto("/builder/workspace/design/[workspaceAppId]/[screenId]", {
+    workspaceAppId: screen.workspaceAppId!,
+    screenId: screen._id!,
+  })
+}
+
 const createDuplicateScreen = async ({ route }: { route: string }) => {
   // Create a dupe and ensure it is unique
   let duplicateScreen = Helpers.cloneDeep(screen)
@@ -30,10 +40,11 @@ const createDuplicateScreen = async ({ route }: { route: string }) => {
   try {
     const linkLabel = capitalise(duplicateScreen.routing.route.split("/")[1])
 
-    await screenStore.save({
+    const savedScreen = await screenStore.save({
       ...duplicateScreen,
       navigationLinkLabel: linkLabel,
     })
+    openScreen(savedScreen)
   } catch {
     notifications.error("Error duplicating screen")
   }
@@ -102,7 +113,7 @@ $: noPaste = !$componentStore.componentToPaste
   selected={$screenStore.selectedScreenId === screen._id}
   hovering={screen._id === $contextMenuStore.id}
   text={screen.routing.route}
-  on:click={() => screenStore.select(screen._id)}
+  on:click={() => openScreen(screen)}
   rightAlignIcon
   showTooltip
 >

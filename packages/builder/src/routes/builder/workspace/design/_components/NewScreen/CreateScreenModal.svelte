@@ -7,6 +7,7 @@ import { AutoScreenTypes } from "@/constants"
 import { Roles } from "@/constants/backend"
 import {
   appStore,
+  componentStore,
   datasources,
   permissions as permissionsStore,
   screenStore,
@@ -182,22 +183,15 @@ const createFormScreen = async (type: string | null) => {
 }
 
 const loadNewScreen = (screen: Screen) => {
-  if (screen.props?._children?.length) {
-    // Focus on the main component for the screen type
-    const mainComponent = screen.props?._children?.[0]._id
-    $goto(`/builder/workspace/design/[workspaceAppId]/[screenId]/[componentId]`, {
-      workspaceAppId: workspaceAppId!,
-      screenId: screen._id!,
-      componentId: mainComponent!,
-    })
-  } else {
-    $goto(`/builder/workspace/design/[workspaceAppId]/[screenId]`, {
-      workspaceAppId: workspaceAppId!,
-      screenId: screen._id!,
-    })
-  }
-
   screenStore.select(screen._id!)
+  const mainComponentId = screen.props._children?.[0]?._id
+  if (mainComponentId) {
+    componentStore.select(mainComponentId)
+  }
+  $goto("/builder/workspace/design/[workspaceAppId]/[screenId]", {
+    workspaceAppId: workspaceAppId!,
+    screenId: screen._id!,
+  })
 }
 
 const fetchPermission = (resourceId: string) => {
