@@ -37,7 +37,7 @@ export const buildCsrfMiddleware = csrf
 export const passport = _passport
 
 // Strategies
-_passport.use(new LocalStrategy(local.options, local.authenticate))
+_passport.use(new LocalStrategy(local.authenticate))
 
 async function refreshOIDCAccessToken(
   chosenConfig: OIDCInnerConfig,
