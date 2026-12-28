@@ -93,7 +93,7 @@ describe("Builder store", () => {
     const dataURL = "/builder/workspace/data/table/ta_users"
 
     const designRoute = "/builder/workspace/design"
-    const designURL = "/builder/workspace/design/screen_456/screen_456-screen"
+    const designURL = "/builder/workspace/design/app_123/screen_456"
 
     builderStore.setPreviousTopNavPath(dataRoute, dataURL)
 

@@ -132,6 +132,8 @@ export class ScreenStore extends BudiStore<ScreenState> {
       return state
     })
 
+    componentStore.select(`${screenId}-screen`)
+
     // If this is a PDF screen, ensure we're on desktop
     if (screen.variant === ScreenVariant.PDF && get(previewStore).previewDevice !== "desktop") {
       previewStore.setDevice("desktop")
@@ -255,7 +257,7 @@ export class ScreenStore extends BudiStore<ScreenState> {
 
         componentStore.update((state) => ({
           ...state,
-          selectedComponentId: savedScreen.props._id,
+          selectedComponentId: `${savedScreen._id}-screen`,
         }))
       }
 

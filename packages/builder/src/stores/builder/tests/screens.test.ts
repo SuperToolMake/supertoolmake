@@ -53,6 +53,7 @@ vi.mock("@/stores/builder/components", () => {
   const mockComponentStore = writable()
   return {
     componentStore: {
+      select: vi.fn(),
       getDefinition: vi.fn(),
       enrichEmptySettings: vi.fn(),
       update: mockComponentStore.update,
@@ -258,7 +259,7 @@ describe("Screens store", () => {
 
     expect(bb.store.selectedScreenId).toBe(newDocId)
 
-    expect(get(componentStore).selectedComponentId).toBe(coreScreen.json().props._id)
+    expect(get(componentStore).selectedComponentId).toBe(`${newDocId}-screen`)
   })
 
   it("Sync an updated screen to the screen store on save", async ({ bb }) => {

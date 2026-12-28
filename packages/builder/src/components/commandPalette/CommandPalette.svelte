@@ -105,10 +105,9 @@ const screenCommands = (screens) => {
     name: screen.routing.route,
     icon: "browser",
     action: () =>
-      $goto("/builder/workspace/design/[workspaceAppId]/[screenId]/[componentId]", {
+      $goto("/builder/workspace/design/[workspaceAppId]/[screenId]", {
         workspaceAppId: screen.workspaceAppId,
         screenId: screen._id,
-        componentId: `${screen._id}-screen`,
       }),
     requiresApp: true,
   }))
