@@ -353,6 +353,41 @@ describe("/api/global/auth", () => {
     })
   })
 
+  describe("datasource authentication", () => {
+    const startAuth = (provider: string) =>
+      config.request
+        .get(`/api/global/auth/${config.tenantId}/datasource/${provider}`)
+        .query({ appId: "app_test" })
+        .set(config.tenantIdHeaders())
+
+    it("rejects an unsupported provider", async () => {
+      const response = await startAuth("unknown").expect(400)
+
+      expect(response.body.message).toBe("Unsupported datasource provider")
+    })
+
+    it("redirects to Google for a registered provider", async () => {
+      await config.saveGoogleConfig()
+
+      await startAuth("google").expect(302)
+    })
+
+    it("rejects a callback when the provider differs from the authentication cookie", async () => {
+      await config.saveGoogleConfig()
+      const start = await startAuth("google")
+
+      const response = await config.request
+        .get(`/api/global/auth/${config.tenantId}/datasource/other/callback`)
+        .set(config.tenantIdHeaders())
+        .set(config.cookieHeader(start.headers["set-cookie"]))
+        .expect(400)
+
+      expect(response.body.message).toBe(
+        "Datasource provider does not match the authentication cookie"
+      )
+    })
+  })
+
   describe("oidc", () => {
     afterEach(() => {
       nock.cleanAll()
