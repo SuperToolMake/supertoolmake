@@ -44,7 +44,7 @@ COPY packages/server/dist/ dist/
 COPY packages/server/docker_run.sh .
 COPY packages/server/builder/ builder/
 COPY packages/server/client/ client/
-COPY packages/server/pm2.config.js .
+COPY packages/server/pm2.config.json .
 
 ARG SUPER_VERSION
 ARG GIT_COMMIT_SHA

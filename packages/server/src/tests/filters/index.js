@@ -1,10 +1,6 @@
-const fs = require("node:fs")
+import fs from "node:fs"
 
-function isDatasourceTest(path) {
+export function isDatasourceTest(path) {
   const content = fs.readFileSync(path, "utf8")
   return content.includes("datasourceDescribe(")
-}
-
-module.exports = {
-  isDatasourceTest,
 }

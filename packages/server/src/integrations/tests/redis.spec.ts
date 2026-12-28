@@ -1,5 +1,4 @@
-const Redis = require("ioredis-mock")
-
+import Redis from "ioredis-mock"
 import { default as RedisIntegration } from "../redis"
 
 class TestConfiguration {

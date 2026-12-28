@@ -57,7 +57,7 @@ export const checkBuilderEndpoint = async ({
     builder: false,
     prodApp: true,
   })
-  await exports.createRequest(config.request, method, url, body).set(headers).expect(403)
+  await createRequest(config.request, method, url, body).set(headers).expect(403)
 }
 
 export const checkPermissionsEndpoint = async ({
@@ -73,7 +73,7 @@ export const checkPermissionsEndpoint = async ({
     prodApp: true,
   })
 
-  await exports.createRequest(config.request, method, url, body).set(passHeader).expect(200)
+  await createRequest(config.request, method, url, body).set(passHeader).expect(200)
 
   let failHeader
   if (failRole === roles.BUILTIN_ROLE_IDS.PUBLIC) {
@@ -86,7 +86,7 @@ export const checkPermissionsEndpoint = async ({
     })
   }
 
-  await exports.createRequest(config.request, method, url, body).set(failHeader).expect(401)
+  await createRequest(config.request, method, url, body).set(failHeader).expect(401)
 }
 
 export const getDB = () => {

@@ -11,11 +11,11 @@ import {
   type Table,
   TableSourceType,
 } from "@supertoolmake/types"
-import { Knex, knex } from "knex"
+import knex, { type Knex } from "knex"
 import { breakExternalTableId, getNativeSql } from "./utils"
 
-import SchemaBuilder = Knex.SchemaBuilder
-import CreateTableBuilder = Knex.CreateTableBuilder
+type SchemaBuilder = Knex.SchemaBuilder
+type CreateTableBuilder = Knex.CreateTableBuilder
 
 const quoteMySqlIdentifier = (identifier: string) => {
   return `\`${identifier.replace(/`/g, "``")}\``

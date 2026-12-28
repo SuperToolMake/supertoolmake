@@ -6,12 +6,14 @@ import { readStaticFile } from "../../utilities/fileSystem"
 import { GLOBAL_OWNER, TemplatePurpose, TemplateType } from "../index"
 
 export const EmailTemplates = {
-  [EmailTemplatePurpose.PASSWORD_RECOVERY]: readStaticFile(join(__dirname, "passwordRecovery.hbs")),
-  [EmailTemplatePurpose.INVITATION]: readStaticFile(join(__dirname, "invitation.hbs")),
-  [EmailTemplatePurpose.BASE]: readStaticFile(join(__dirname, "base.hbs")),
-  [EmailTemplatePurpose.WELCOME]: readStaticFile(join(__dirname, "welcome.hbs")),
-  [EmailTemplatePurpose.CUSTOM]: readStaticFile(join(__dirname, "custom.hbs")),
-  [EmailTemplatePurpose.CORE]: readStaticFile(join(__dirname, "core.hbs")),
+  [EmailTemplatePurpose.PASSWORD_RECOVERY]: readStaticFile(
+    join(import.meta.dirname, "passwordRecovery.hbs")
+  ),
+  [EmailTemplatePurpose.INVITATION]: readStaticFile(join(import.meta.dirname, "invitation.hbs")),
+  [EmailTemplatePurpose.BASE]: readStaticFile(join(import.meta.dirname, "base.hbs")),
+  [EmailTemplatePurpose.WELCOME]: readStaticFile(join(import.meta.dirname, "welcome.hbs")),
+  [EmailTemplatePurpose.CUSTOM]: readStaticFile(join(import.meta.dirname, "custom.hbs")),
+  [EmailTemplatePurpose.CORE]: readStaticFile(join(import.meta.dirname, "core.hbs")),
 }
 
 export const removeWhitespaceBetweenTags = (content: string) => {

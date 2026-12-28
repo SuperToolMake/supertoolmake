@@ -3,7 +3,8 @@
  * https://jestjs.io/docs/en/configuration.html
  */
 
-module.exports = {
+export default {
+  extensionsToTreatAsEsm: [".ts"],
   transform: {
     "^.+\\.ts$": "@swc/jest",
   },

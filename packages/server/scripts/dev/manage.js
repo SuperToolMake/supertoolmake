@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-const compose = require("docker-compose")
-const path = require("node:path")
+import path from "node:path"
+import compose from "docker-compose"
 
 // This script wraps docker-compose allowing you to manage your dev infrastructure with simple commands.
 const CONFIG = {

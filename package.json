@@ -1,6 +1,7 @@
 {
   "name": "root",
   "private": true,
+  "type": "module",
   "packageManager": "yarn@4.19.0",
   "devDependencies": {
     "@babel/core": "8.0.1",

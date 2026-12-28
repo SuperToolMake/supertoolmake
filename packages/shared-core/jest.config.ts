@@ -1,5 +1,6 @@
 export default {
   testEnvironment: "node",
+  extensionsToTreatAsEsm: [".ts"],
   transform: {
     "^.+\\.ts?$": "@swc/jest",
   },

@@ -29,8 +29,8 @@ import env from "../../../environment"
 import sdk from "../../../sdk"
 import { join } from "../../../utilities/centralPath"
 import {
+  devClientLibPath,
   loadHandlebarsFile,
-  NODE_MODULES_PATH,
   shouldServeLocally,
 } from "../../../utilities/fileSystem"
 import { authorizeS3Upload } from "./s3Upload"
@@ -128,9 +128,9 @@ export const serveApp = async (ctx: UserCtx<void, ServeAppResponse>) => {
   const bbHeaderEmbed = ctx.request.get("x-budibase-embed")?.toLowerCase() === "true"
   const [settingsConfigDoc] = await Promise.all([configs.getSettingsConfigDoc()])
   // incase running direct from TS
-  let appHbsPath = join(__dirname, "app.hbs")
+  let appHbsPath = join(import.meta.dirname, "app.hbs")
   if (!fs.existsSync(appHbsPath)) {
-    appHbsPath = join(__dirname, "templates", "app.hbs")
+    appHbsPath = join(import.meta.dirname, "templates", "app.hbs")
   }
 
   try {
@@ -225,8 +225,8 @@ export const serveBuilderPreview = async (ctx: Ctx<void, ServeBuilderPreviewResp
 
   if (!env.isJest()) {
     const appId = context.getWorkspaceId()
-    const templateLoc = join(__dirname, "templates")
-    const previewLoc = fs.existsSync(templateLoc) ? templateLoc : __dirname
+    const templateLoc = join(import.meta.dirname, "templates")
+    const previewLoc = fs.existsSync(templateLoc) ? templateLoc : import.meta.dirname
     const previewHbs = loadHandlebarsFile(join(previewLoc, "preview.hbs"))
     const nonce = ctx.state.nonce || ""
     const props: any = {
@@ -242,11 +242,7 @@ export const serveBuilderPreview = async (ctx: Ctx<void, ServeBuilderPreviewResp
 }
 
 function serveLocalFile(ctx: Ctx, fileName: string) {
-  const pkgJsonPath = require.resolve("@supertoolmake/client/package.json")
-  const pkgDir = path.dirname(pkgJsonPath)
-  const distFromPkg = join(pkgDir, "dist")
-  const fallbackDist = join(NODE_MODULES_PATH, "@supertoolmake", "client", "dist")
-  const root = distFromPkg || fallbackDist
+  const root = path.dirname(devClientLibPath())
   return send(ctx, fileName, { root })
 }
 

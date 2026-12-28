@@ -1,4 +1,4 @@
-module.exports = {
+export default {
   routifyDir: ".routify",
   dynamicImports: false,
 }

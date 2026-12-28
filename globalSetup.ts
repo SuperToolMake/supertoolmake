@@ -57,7 +57,7 @@ export default async function setup() {
     process.env.DOCKER_HOST = dockerContext.DockerEndpoint
   }
 
-  const lockPath = path.resolve(__dirname, "globalSetup.ts")
+  const lockPath = path.resolve(import.meta.dirname, "globalSetup.ts")
   // If you run multiple tests at the same time, it's possible for the CouchDB
   // shared container to get started multiple times despite having an
   // identical reuse hash. To avoid that, we do a filesystem-based lock so

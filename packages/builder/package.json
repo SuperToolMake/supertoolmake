@@ -2,6 +2,7 @@
   "name": "@supertoolmake/builder",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "routify & NODE_OPTIONS=\"--max_old_space_size=4096\" vite build --emptyOutDir",
     "start": "rollup",
@@ -10,39 +11,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:types": "yarn svelte-check --incremental"
-  },
-  "jest": {
-    "globals": {
-      "GLOBALS": {
-        "client": "web"
-      }
-    },
-    "testURL": "http://jest-breaks-if-this-does-not-exist",
-    "moduleNameMapper": {
-      "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/internals/mocks/fileMock.js",
-      "\\.(css|less|sass|scss)$": "identity-obj-proxy",
-      "components(.*)$": "<rootDir>/src/components$1",
-      "stores(.*)$": "<rootDir>/src/stores$1",
-      "constants/backend": "<rootDir>/src/constants/backend/index.js"
-    },
-    "moduleFileExtensions": [
-      "js",
-      "svelte"
-    ],
-    "moduleDirectories": [
-      "node_modules"
-    ],
-    "transform": {
-      "^.+js$": "babel-jest",
-      "^.+.svelte$": "svelte-jester"
-    },
-    "transformIgnorePatterns": [
-      "/node_modules/(?!svelte).+\\.js$",
-      ".*string-templates.*"
-    ],
-    "setupFilesAfterEnv": [
-      "@testing-library/jest-dom/extend-expect"
-    ]
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.1",
@@ -66,6 +34,8 @@
     "@supertoolmake/string-templates": "*",
     "@supertoolmake/types": "*",
     "@xyflow/svelte": "0.1.39",
+    "acorn": "8.16.0",
+    "acorn-walk": "8.3.5",
     "dayjs": "1.10.8",
     "downloadjs": "1.4.7",
     "fast-json-patch": "^3.1.1",
@@ -90,13 +60,11 @@
     "@testing-library/jest-dom": "6.4.2",
     "@testing-library/svelte": "5.2.8",
     "@types/downloadjs": "1.4.6",
-    "identity-obj-proxy": "3.0.0",
     "jsdom": "30.0.1",
     "resize-observer-polyfill": "1.5.1",
     "rollup": "4.59.0",
     "svelte": "5.57.2",
     "svelte-check": "4.4.6",
-    "svelte-jester": "1.3.2",
     "typescript": "5.9.2",
     "vite": "8.1.7",
     "vitest": "5.1.2"

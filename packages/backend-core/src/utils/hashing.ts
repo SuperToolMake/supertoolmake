@@ -1,10 +1,9 @@
+import bcrypt from "bcrypt"
 import env from "../environment"
 
 export * from "../docIds/newid"
 
-const bcrypt = require("bcrypt")
-
-const SALT_ROUNDS = env.SALT_ROUNDS || 10
+const SALT_ROUNDS = Number(env.SALT_ROUNDS || 10)
 
 export async function hash(data: string) {
   const salt = await bcrypt.genSalt(SALT_ROUNDS)

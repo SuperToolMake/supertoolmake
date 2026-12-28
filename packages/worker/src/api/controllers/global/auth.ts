@@ -3,6 +3,7 @@ import {
   cache,
   configs,
   constants,
+  middleware,
   utils as utilsCore,
 } from "@supertoolmake/backend-core"
 import {
@@ -243,15 +244,23 @@ export const resetUpdate = async (
 
 // DATASOURCE
 
+const datasourceHandlers = new Map(Object.entries(middleware.datasource))
+
+function getDatasourceHandler(ctx: UserCtx<void, void>) {
+  const handler = datasourceHandlers.get(ctx.params.provider)
+  if (!handler) {
+    ctx.throw(400, "Unsupported datasource provider")
+  }
+  return handler
+}
+
 export const datasourcePreAuth = async (ctx: UserCtx<void, void>, next: Next) => {
-  const provider = ctx.params.provider
-  const { middleware } = require(`@supertoolmake/backend-core`)
-  const handler = middleware.datasource[provider]
+  const handler = getDatasourceHandler(ctx)
 
   setCookie(
     ctx,
     {
-      provider,
+      provider: ctx.params.provider,
       appId: ctx.query.appId,
     },
     Cookie.DatasourceAuth
@@ -265,9 +274,10 @@ export const datasourceAuth = async (ctx: UserCtx<void, void>, next: Next) => {
   if (!authStateCookie) {
     throw new Error("Unable to retrieve datasource authentication cookie")
   }
-  const provider = authStateCookie.provider
-  const { middleware } = require(`@supertoolmake/backend-core`)
-  const handler = middleware.datasource[provider]
+  if (authStateCookie.provider !== ctx.params.provider) {
+    return ctx.throw(400, "Datasource provider does not match the authentication cookie")
+  }
+  const handler = getDatasourceHandler(ctx)
   return handler.postAuth(passport, ctx, next)
 }
 

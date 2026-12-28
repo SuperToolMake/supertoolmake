@@ -1,7 +1,8 @@
 import { db as dbCore } from "@supertoolmake/backend-core"
 import type { User, UserCtx } from "@supertoolmake/types"
 import type { Next } from "koa"
-import { cloneDeep, isEqual } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
+import isEqual from "lodash/isEqual.js"
 import { publicApiUserFix } from "../../../utilities/users"
 import {
   allGlobalUsers,

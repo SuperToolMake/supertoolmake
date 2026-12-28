@@ -1,3 +1,3 @@
-const Buffer = require("buffer/").Buffer
+import { Buffer } from "buffer/"
 
 export default Buffer

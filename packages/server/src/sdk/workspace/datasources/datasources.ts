@@ -19,9 +19,9 @@ import {
   type Row,
   SourceName,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
-import isEqual from "lodash/isEqual"
-import merge from "lodash/merge"
+import cloneDeep from "lodash/fp/cloneDeep.js"
+import isEqual from "lodash/isEqual.js"
+import merge from "lodash/merge.js"
 import {
   DocumentType,
   generateDatasourceID,

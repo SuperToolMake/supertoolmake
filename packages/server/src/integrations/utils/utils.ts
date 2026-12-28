@@ -11,7 +11,8 @@ import {
   StringFieldSubType,
   type Table,
 } from "@supertoolmake/types"
-import { cloneDeep, merge } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
+import merge from "lodash/merge.js"
 import tmp from "tmp"
 import { parseStringPromise as xmlParser } from "xml2js"
 import { InvalidColumns } from "../../constants"

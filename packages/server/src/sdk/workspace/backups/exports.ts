@@ -3,6 +3,7 @@ import fs from "node:fs"
 import fsp from "node:fs/promises"
 import { join } from "node:path"
 import { db as dbCore, encryption, objectStore } from "@supertoolmake/backend-core"
+import MemoryStream from "memorystream"
 import * as tar from "tar"
 import { ObjectStoreBuckets } from "../../../constants"
 import {
@@ -14,8 +15,6 @@ import {
 import { budibaseTempDir } from "../../../utilities/budibaseDir"
 import { streamFile } from "../../../utilities/fileSystem"
 import { ATTACHMENT_DIRECTORY, DB_EXPORT_FILE } from "./constants"
-
-const MemoryStream = require("memorystream")
 
 export interface DBDumpOpts {
   filter?: any

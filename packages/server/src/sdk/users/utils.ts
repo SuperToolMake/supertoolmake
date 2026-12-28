@@ -7,7 +7,7 @@ import {
   type UserBindings,
   type UserMetadata,
 } from "@supertoolmake/types"
-import isEqual from "lodash/isEqual"
+import isEqual from "lodash/isEqual.js"
 import {
   generateUserMetadataID,
   getGlobalIDFromUserMetadataID,

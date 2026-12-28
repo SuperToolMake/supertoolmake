@@ -2,7 +2,6 @@ import { svelte } from "@sveltejs/vite-plugin-svelte"
 import replace from "@rollup/plugin-replace"
 import { defineConfig, loadEnv } from "vite"
 import path from "path"
-import { fileURLToPath } from "url"
 import typescript from "@rollup/plugin-typescript"
 
 const ignoredWarnings = [
@@ -17,7 +16,6 @@ const ignoredWarnings = [
 export default defineConfig(({ mode }) => {
   const isProduction = mode === "production"
   const env = loadEnv(mode, process.cwd())
-  const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
   // Plugins to only run in dev
   const devOnlyPlugins = []
@@ -61,7 +59,7 @@ export default defineConfig(({ mode }) => {
       typescript({ outDir: "../server/builder/dist" }),
       svelte({
         // Ensure this package's Svelte config is used
-        configFile: path.resolve(__dirname, "svelte.config.mjs"),
+        configFile: path.resolve(import.meta.dirname, "svelte.config.mjs"),
         emitCss: true,
         // HMR is enabled automatically in dev; prefer compilerOptions.hmr (see svelte.config.mjs)
         onwarn: (warning, handler) => {
@@ -93,14 +91,14 @@ export default defineConfig(({ mode }) => {
 
       dedupe: ["@roxi/routify", "svelte"],
       alias: {
-        "@supertoolmake/types": path.resolve(__dirname, "../types/src"),
+        "@supertoolmake/types": path.resolve(import.meta.dirname, "../types/src"),
         "@supertoolmake/shared-core": path.resolve(
-          __dirname,
+          import.meta.dirname,
           "../shared-core/src"
         ),
-        "@supertoolmake/bbui": path.resolve(__dirname, "../bbui/src"),
-        "@": path.resolve(__dirname, "src"),
-        assets: path.resolve(__dirname, "assets"),
+        "@supertoolmake/bbui": path.resolve(import.meta.dirname, "../bbui/src"),
+        "@": path.resolve(import.meta.dirname, "src"),
+        assets: path.resolve(import.meta.dirname, "assets"),
       },
     },
   }

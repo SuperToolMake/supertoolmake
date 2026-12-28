@@ -12,7 +12,7 @@ import { getToken, validateConfig } from "../utils"
 
 const config = new TestConfiguration()
 
-const volumePath = path.resolve(__dirname, "docker-volume")
+const volumePath = path.resolve(import.meta.dirname, "docker-volume")
 
 jest.setTimeout(90000)
 

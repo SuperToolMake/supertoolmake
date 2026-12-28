@@ -22,12 +22,13 @@ html.spectrum--light {
   --live-app-icon-color: var(--spectrum-global-color-gray-900);
   --query-keyword: #b43569;
   --query-binding: #23577d;
-}
 
-html.spectrum--light .spectrum-Button--cta {
   --spectrum-semantic-cta-color-background-default: #f6cc60;
   --spectrum-semantic-cta-color-background-hover: #efbd45;
   --spectrum-semantic-cta-color-background-down: #e2ac32;
+}
+
+html.spectrum--light .spectrum-Button--cta {
   --spectrum-button-cta-m-text-color: var(--spectrum-global-color-gray-900);
   --spectrum-button-cta-m-text-color-hover: var(--spectrum-button-cta-m-text-color);
   --spectrum-button-cta-m-text-color-key-focus: var(--spectrum-button-cta-m-text-color);

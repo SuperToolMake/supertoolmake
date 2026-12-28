@@ -6,7 +6,7 @@ import { generator, mocks, structures, TestConfiguration } from "../../../../tes
 
 const sendMailMock = mocks.email.mock()
 
-import { constants, redis } from "@supertoolmake/backend-core"
+import { cache, constants, redis } from "@supertoolmake/backend-core"
 import nock from "nock"
 import type { Response } from "superagent"
 import { withEnv } from "../../../../environment"
@@ -153,7 +153,6 @@ describe("/api/global/auth", () => {
 
               // Clear any remaining lockout state to ensure clean test
               await config.doInTenant(async () => {
-                const { cache } = require("@supertoolmake/backend-core")
                 const normalizeEmail = (e: string) => (e || "").toLowerCase()
                 const lockKey = (email: string) => `auth:login:lock:${normalizeEmail(email)}`
                 await cache.destroy(lockKey(email))
@@ -351,6 +350,41 @@ describe("/api/global/auth", () => {
       const encodedToken = decodeURIComponent(initCookie!.split(";")[0].split("=")[1])
       const payload = JSON.parse(Buffer.from(encodedToken.split(".")[1], "base64url").toString())
       expect(payload).toEqual({ iat: expect.any(Number) })
+    })
+  })
+
+  describe("datasource authentication", () => {
+    const startAuth = (provider: string) =>
+      config.request
+        .get(`/api/global/auth/${config.tenantId}/datasource/${provider}`)
+        .query({ appId: "app_test" })
+        .set(config.tenantIdHeaders())
+
+    it("rejects an unsupported provider", async () => {
+      const response = await startAuth("unknown").expect(400)
+
+      expect(response.body.message).toBe("Unsupported datasource provider")
+    })
+
+    it("redirects to Google for a registered provider", async () => {
+      await config.saveGoogleConfig()
+
+      await startAuth("google").expect(302)
+    })
+
+    it("rejects a callback when the provider differs from the authentication cookie", async () => {
+      await config.saveGoogleConfig()
+      const start = await startAuth("google")
+
+      const response = await config.request
+        .get(`/api/global/auth/${config.tenantId}/datasource/other/callback`)
+        .set(config.tenantIdHeaders())
+        .set(config.cookieHeader(start.headers["set-cookie"]))
+        .expect(400)
+
+      expect(response.body.message).toBe(
+        "Datasource provider does not match the authentication cookie"
+      )
     })
   })
 

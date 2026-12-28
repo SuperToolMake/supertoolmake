@@ -1,7 +1,8 @@
+import ResizeObserver from "resize-observer-polyfill"
 import { expect } from "vitest"
 import "@testing-library/jest-dom/vitest"
 
-global.ResizeObserver = require("resize-observer-polyfill")
+global.ResizeObserver = ResizeObserver
 
 expect.extend({
   toBeFunc: (received) => {

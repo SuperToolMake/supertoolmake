@@ -26,7 +26,7 @@ import {
   type Table,
 } from "@supertoolmake/types"
 import dayjs from "dayjs"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { isRelationshipColumn } from "../../../db/utils"
 import env from "../../../environment"
 import { makeExternalQuery } from "../../../integrations/base/query"

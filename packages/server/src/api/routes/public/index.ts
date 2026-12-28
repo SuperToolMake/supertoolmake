@@ -1,5 +1,6 @@
 import { type CtxFn, middleware, redis } from "@supertoolmake/backend-core"
-import { SelectableDatabase } from "@supertoolmake/backend-core/src/redis/utils"
+import Router from "@koa/router"
+import rateLimit from "koa2-ratelimit"
 import { PermissionLevel, PermissionType } from "@supertoolmake/types"
 import cors from "@koa/cors"
 import env from "../../../environment"
@@ -16,23 +17,12 @@ import tableEndpoints from "./tables"
 import userEndpoints from "./users"
 import workspaceEndpoints from "./workspaces"
 
-// below imports don't have declaration files
-const Router = require("@koa/router")
-const { RateLimit, Stores } = require("koa2-ratelimit")
-
-interface KoaRateLimitOptions {
-  socket: {
-    host: string
-    port: number
-  }
-  password?: string
-  database?: number
-}
+const { RateLimit, Stores } = rateLimit
 
 const PREFIX = "/api/public/v1"
 
-// type can't be known - untyped libraries
-let limiter: any, rateLimitStore: any
+let limiter: ReturnType<typeof RateLimit.middleware> | undefined
+let rateLimitStore: rateLimit.RedisStore | undefined
 if (!env.DISABLE_RATE_LIMITING) {
   // allow a lot more requests when in test
   const DEFAULT_API_REQ_LIMIT_PER_SEC = env.isTest() ? 100 : 10
@@ -46,7 +36,7 @@ if (!env.DISABLE_RATE_LIMITING) {
 
   if (!env.isTest()) {
     const { password, host, port } = redis.utils.getRedisConnectionDetails()
-    const options: KoaRateLimitOptions = {
+    const options: rateLimit.RedisOptions = {
       socket: {
         host: host,
         port: port,
@@ -59,7 +49,7 @@ if (!env.DISABLE_RATE_LIMITING) {
 
     if (!env.REDIS_CLUSTERED) {
       // Can't set direct redis db in clustered env
-      options.database = SelectableDatabase.RATE_LIMITING
+      options.database = redis.utils.SelectableDatabase.RATE_LIMITING
     }
     rateLimitStore = new Stores.Redis(options)
     RateLimit.defaultOptions({
@@ -165,6 +155,6 @@ export default publicRouter
 export const shutdown = () => {
   if (rateLimitStore) {
     rateLimitStore.client.disconnect()
-    rateLimitStore = null
+    rateLimitStore = undefined
   }
 }

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-const { parsed: existingConfig } = require("dotenv").config()
-const updateDotEnv = require("update-dotenv")
+import dotenv from "dotenv"
+import updateDotEnv from "update-dotenv"
+
+const { parsed: existingConfig } = dotenv.config()
 
 async function init() {
   let config = {

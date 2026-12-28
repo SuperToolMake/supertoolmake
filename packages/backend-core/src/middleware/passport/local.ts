@@ -1,4 +1,3 @@
-import type { Ctx } from "@supertoolmake/types"
 import { UserStatus } from "../../constants"
 import * as users from "../../users"
 import { compare } from "../../utils"
@@ -7,19 +6,14 @@ import { authError } from "./utils"
 const INVALID_ERR = "Invalid credentials"
 const EXPIRED = "This account has expired. Please reset your password"
 
-export const options = {
-  passReqToCallback: true,
-}
-
 /**
  * Passport Local Authentication Middleware.
- * @param ctx the request structure
  * @param email username to login with
  * @param password plain text password to log in with
  * @param done callback from passport to return user information and errors
  * @returns The authenticated user, or errors if they occur
  */
-export async function authenticate(_ctx: Ctx, email: string, password: string, done: Function) {
+export async function authenticate(email: string, password: string, done: Function) {
   if (!email) return authError(done, "Email Required")
   if (!password) return authError(done, "Password Required")
 

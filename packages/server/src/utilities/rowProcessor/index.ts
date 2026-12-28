@@ -15,7 +15,7 @@ import {
   type Table,
   type User,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { getTableFromSource, isUserMetadataTable } from "../../api/controllers/row/utils"
 import { InternalTables } from "../../db/utils"
 import { isExternalTableID } from "../../integrations/utils"

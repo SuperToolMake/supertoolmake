@@ -5,7 +5,7 @@ import { groupBy, mapValues } from "lodash"
 import { OpenAPI2 } from "../../openapi2"
 
 const getData = (file: string, extension: string) => {
-  return readFileSync(join(__dirname, `./data/${file}/${file}.${extension}`), "utf8")
+  return readFileSync(join(import.meta.dirname, `./data/${file}/${file}.${extension}`), "utf8")
 }
 
 describe("OpenAPI2 Import", () => {

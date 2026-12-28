@@ -9,7 +9,7 @@ import {
   SqlClient,
   type Table,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
 import { getSQLClient } from "./utils"
 
 type PerformQueryFunction = (json: EnrichedQueryJson) => Promise<DatasourcePlusQueryResponse>

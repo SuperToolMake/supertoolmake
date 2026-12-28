@@ -22,9 +22,7 @@ const config = (input, outputFile, format) => ({
     warn(warning)
   },
   plugins: [
-    typescript({
-      moduleResolution: "node",
-    }),
+    typescript(),
     polyfillNode(),
     resolve({
       preferBuiltins: true,

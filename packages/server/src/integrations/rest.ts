@@ -20,7 +20,7 @@ import {
   type RestQueryFields as RestQuery,
 } from "@supertoolmake/types"
 import { parse } from "content-disposition"
-import get from "lodash/get"
+import get from "lodash/get.js"
 import {
   FormData,
   fetch,

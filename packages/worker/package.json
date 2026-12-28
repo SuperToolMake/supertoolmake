@@ -1,10 +1,11 @@
 {
   "name": "@supertoolmake/worker",
   "private": true,
+  "type": "module",
   "email": "hi@budibase.com",
   "version": "0.0.0",
   "description": "Background service",
-  "main": "src/index.ts",
+  "main": "dist/index.js",
   "repository": {
     "type": "git",
     "url": "https://github.com/SuperToolMake/supertoolmake.git"
@@ -19,7 +20,7 @@
     "build:dev": "yarn prebuild && tsc --build --watch --preserveWatchOutput",
     "run:docker": "node --enable-source-maps dist/index.js",
     "debug": "yarn build && node --expose-gc --inspect=9223 dist/index.js",
-    "run:docker:cluster": "pm2-runtime start pm2.config.js",
+    "run:docker:cluster": "pm2-runtime start pm2.config.json",
     "dev": "nodemon",
     "dev:built": "yarn run run:docker",
     "test": "bash scripts/test.sh",
@@ -65,6 +66,7 @@
   "devDependencies": {
     "@types/jsonwebtoken": "9.0.3",
     "@types/koa": "3.0.6",
+    "@types/koa-compress": "4.0.7",
     "@types/koa__router": "12.0.4",
     "@types/lodash": "4.14.200",
     "@types/mailparser": "^3.4.6",

@@ -6,10 +6,9 @@ import {
   type SSOProfile,
   SSOProviderType,
 } from "@supertoolmake/types"
+import { OAuth2Strategy as GoogleStrategy } from "passport-google-oauth"
 import { ssoCallbackUrl } from "../utils"
 import * as sso from "./sso"
-
-const GoogleStrategy = require("passport-google-oauth").OAuth2Strategy
 
 export function buildVerifyFn(saveUserFn: SaveSSOUserFunction) {
   return (accessToken: string, refreshToken: string, profile: SSOProfile, done: Function) => {

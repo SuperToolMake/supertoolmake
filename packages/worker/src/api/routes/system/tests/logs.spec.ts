@@ -1,3 +1,5 @@
+import { Readable } from "node:stream"
+
 jest.mock("@supertoolmake/backend-core", () => {
   const actual = jest.requireActual("@supertoolmake/backend-core")
   return {
@@ -6,7 +8,7 @@ jest.mock("@supertoolmake/backend-core", () => {
       ...actual.logging,
       system: {
         ...actual.logging.system,
-        getLogReadStream: jest.fn(() => require("node:stream").Readable.from(["system log\n"])),
+        getLogReadStream: jest.fn(() => Readable.from(["system log\n"])),
       },
     },
   }

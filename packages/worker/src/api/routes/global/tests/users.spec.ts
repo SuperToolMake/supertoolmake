@@ -388,31 +388,33 @@ describe("/api/global/users", () => {
       // different casing with a verified email claim
       const uppercaseEmail = email.toUpperCase()
       const ssoUserId = `oidc-test-${randomUUID()}`
-      const verify: any = middleware.oidc.buildVerifyFn(userSdk.db.save, false)
+      const verify = middleware.oidc.buildVerifyFn(userSdk.db.save, false)
 
-      const { err, user: loggedInUser } = await config.doInTenant(
-        () =>
-          new Promise<{ err: any; user: any }>((resolve) => {
-            verify(
-              "https://issuer.example.com",
-              ssoUserId,
-              {
-                id: ssoUserId,
-                _json: { email: uppercaseEmail, email_verified: true },
-              } as any,
-              {} as any,
-              "id-token",
-              "access-token",
-              "refresh-token",
-              {},
-              (err: any, user: any) => resolve({ err, user })
-            )
-          })
+      const done = jest.fn()
+      await config.doInTenant(() =>
+        verify(
+          "https://issuer.example.com",
+          {
+            id: ssoUserId,
+            _json: { email: uppercaseEmail, email_verified: true },
+          },
+          { id: ssoUserId },
+          {},
+          "id-token",
+          "access-token",
+          "refresh-token",
+          {},
+          done
+        )
       )
 
-      expect(err).toBeFalsy()
-      expect(loggedInUser.email).toBe(email.toLowerCase())
-      expect(loggedInUser.roles?.[workspaceId]).toBe("BASIC")
+      expect(done).toHaveBeenCalledWith(
+        null,
+        expect.objectContaining({
+          email: email.toLowerCase(),
+          roles: expect.objectContaining({ [workspaceId]: "BASIC" }),
+        })
+      )
 
       // a single reconciled user, invite consumed
       const remainingInvites = await config.doInTenant(() => cache.invite.getInviteCodes())

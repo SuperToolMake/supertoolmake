@@ -12,7 +12,7 @@ function runJSWithIsolatedVM(script: string, context: Record<string, any>) {
 
 describe("Test isolated vm directly", () => {
   it("should handle a very large file", () => {
-    const marked = fs.readFileSync(path.join(__dirname, "largeJSExample.txt"), "utf-8")
+    const marked = fs.readFileSync(path.join(import.meta.dirname, "largeJSExample.txt"), "utf-8")
     const result = runJSWithIsolatedVM(marked, {
       trigger: { row: { Message: "dddd" } },
     })

@@ -9,7 +9,7 @@ import {
   SourceName,
   type SSOUser,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { getGlobalIDFromUserMetadataID } from "../db/utils"
 import { getIntegration } from "../integrations"
 import { IsolatedVM } from "../jsRunner/vm"

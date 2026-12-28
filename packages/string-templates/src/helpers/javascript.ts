@@ -1,4 +1,4 @@
-import cloneDeep from "lodash/fp/cloneDeep"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { isTest } from "../environment"
 import { JsTimeoutError, UserScriptError } from "../errors"
 import { LITERAL_MARKER } from "../helpers/constants"

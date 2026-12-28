@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-const yargs = require("yargs")
-const fs = require("node:fs")
-const { join } = require("node:path")
-require("../src/db").init()
-const { db: dbCore } = require("@supertoolmake/backend-core")
-// load environment
-const env = require("../src/environment")
-const { USER_METDATA_PREFIX, LINK_USER_METADATA_PREFIX } = require("../src/db/utils")
+import fs from "node:fs"
+import { join } from "node:path"
+import { db, env } from "@supertoolmake/backend-core"
+import { DocumentType } from "@supertoolmake/types"
+import yargs from "yargs"
+import { hideBin } from "yargs/helpers"
+
+const userMetadataPrefix = `${DocumentType.ROW}${db.SEPARATOR}${db.InternalTable.USER_METADATA}${db.SEPARATOR}`
+const linkMetadataPrefix = `${DocumentType.LINK}${db.SEPARATOR}${db.InternalTable.USER_METADATA}${db.SEPARATOR}`
 
 // Script to export a chosen budibase app into a package
 // Usage: ./scripts/exportAppTemplate.js export --name=Funky --appId=appId
 
-yargs
+await yargs(hideBin(process.argv))
   .command(
     "export",
     "Export an existing budibase application to the .budibase/templates directory",
@@ -41,18 +42,20 @@ yargs
         return
       }
       const exportPath = join(process.cwd(), name, "db")
-      fs.ensureDirSync(exportPath)
+      db.CouchDatabase.init()
+      fs.mkdirSync(exportPath, { recursive: true })
       const writeStream = fs.createWriteStream(join(exportPath, "dump.text"))
       // perform couch dump
 
-      await dbCore.doWithDB(appId, async (db) => {
-        return db.dump(writeStream, {
+      await db.doWithDB(appId, async (database) => {
+        return database.dump(writeStream, {
           filter: (doc) =>
-            !(doc._id.includes(USER_METDATA_PREFIX) || doc.includes(LINK_USER_METADATA_PREFIX)),
+            !(doc._id.includes(userMetadataPrefix) || doc._id.includes(linkMetadataPrefix)),
         })
       })
       console.log(`Template ${name} exported to ${exportPath}`)
     }
   )
   .help()
-  .alias("help", "h").argv
+  .alias("help", "h")
+  .parseAsync()

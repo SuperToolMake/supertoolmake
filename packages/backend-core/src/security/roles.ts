@@ -7,8 +7,8 @@ import {
   type RoleUIMetadata,
   type Screen,
 } from "@supertoolmake/types"
-import { uniqBy } from "lodash"
-import cloneDeep from "lodash/fp/cloneDeep"
+import cloneDeep from "lodash/fp/cloneDeep.js"
+import uniqBy from "lodash/uniqBy.js"
 import { getWorkspaceDB } from "../context"
 import { DocumentType, doWithDB, getRoleParams, prefixRoleID, SEPARATOR } from "../db"
 

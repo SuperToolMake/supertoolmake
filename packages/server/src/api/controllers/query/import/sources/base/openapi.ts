@@ -1,6 +1,6 @@
 import SwaggerParser from "@apidevtools/swagger-parser"
 import { load as loadYaml } from "js-yaml"
-import isObject from "lodash/isObject"
+import isObject from "lodash/isObject.js"
 import type { OpenAPI } from "openapi-types"
 import { ImportSource } from "."
 

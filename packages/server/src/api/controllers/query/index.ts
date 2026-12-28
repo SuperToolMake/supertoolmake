@@ -33,7 +33,8 @@ import {
   WORKSPACE_API_CONFIG_ID,
   type WorkspaceAPI,
 } from "@supertoolmake/types"
-import { cloneDeep, merge } from "lodash"
+import cloneDeep from "lodash/cloneDeep.js"
+import merge from "lodash/merge.js"
 import fetch from "node-fetch"
 import { generateQueryID } from "../../../db/utils"
 import env from "../../../environment"

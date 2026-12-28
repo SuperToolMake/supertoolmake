@@ -27,8 +27,8 @@ import {
   type UISearchFilter,
 } from "@supertoolmake/types"
 import dayjs from "dayjs"
-import isEmpty from "lodash/isEmpty"
-import isPlainObject from "lodash/isPlainObject"
+import isEmpty from "lodash/isEmpty.js"
+import isPlainObject from "lodash/isPlainObject.js"
 import { OperatorOptions, SqlNumberTypeRangeMap } from "./constants"
 import { deepGet, schema } from "./helpers"
 import { decodeNonAscii } from "./helpers/schema"

@@ -1,8 +1,8 @@
 import { SSOProviderType } from "@supertoolmake/types"
+import { OAuth2Strategy as mockStrategy } from "passport-google-oauth"
 import { generator, structures } from "../../../../../tests"
 
 jest.mock("passport-google-oauth")
-const mockStrategy = require("passport-google-oauth").OAuth2Strategy
 
 jest.mock("../sso")
 

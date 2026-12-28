@@ -9,7 +9,7 @@ import {
   type TableRequest,
   type WithoutDocMetadata,
 } from "@supertoolmake/types"
-import { cloneDeep } from "lodash/fp"
+import cloneDeep from "lodash/fp/cloneDeep.js"
 import { makeTableRequest } from "../../../../api/controllers/table/ExternalRequest"
 import { foreignKeyStructure, hasTypeChanged } from "../../../../api/controllers/table/utils"
 import { breakExternalTableId, buildExternalTableId } from "../../../../integrations/utils"

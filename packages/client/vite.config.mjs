@@ -94,12 +94,12 @@ export default defineConfig(({ mode }) => {
         },
         {
           find: "@",
-          replacement: path.resolve(__dirname, "src"),
+          replacement: path.resolve(import.meta.dirname, "src"),
         },
         {
           find: "html2canvas",
           replacement: path.resolve(
-            __dirname,
+            import.meta.dirname,
             "../../node_modules/html2canvas/dist/html2canvas.min.js"
           ),
         },

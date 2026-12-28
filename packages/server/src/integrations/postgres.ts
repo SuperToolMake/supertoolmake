@@ -20,7 +20,7 @@ import {
   type Table,
   TableSourceType,
 } from "@supertoolmake/types"
-import { Client, type ClientConfig, types } from "pg"
+import pg, { type Client, type ClientConfig } from "pg"
 import { escapeDangerousCharacters } from "../utilities"
 import { getReadableErrorMessage } from "./base/errorMapping"
 import type { PostgresColumn } from "./base/types"
@@ -37,10 +37,10 @@ import {
 // Return "date" and "timestamp" types as plain strings.
 // This lets us reference the original stored timezone.
 // types is undefined when running in a test env for some reason.
-if (types) {
-  types.setTypeParser(1114, (val: unknown) => val) // timestamp
-  types.setTypeParser(1082, (val: unknown) => val) // date
-  types.setTypeParser(1184, (val: unknown) => val) // timestampz
+if (pg.types) {
+  pg.types.setTypeParser(1114, (val: unknown) => val) // timestamp
+  pg.types.setTypeParser(1082, (val: unknown) => val) // date
+  pg.types.setTypeParser(1184, (val: unknown) => val) // timestampz
 }
 
 const JSON_REGEX = /'{\s*.*?\s*}'::json/gs
@@ -330,7 +330,7 @@ class PostgresIntegration extends Sql implements DatasourcePlus {
           }
         : undefined,
     }
-    return new Client(clientConfig)
+    return new pg.Client(clientConfig)
   }
 
   async testConnection() {

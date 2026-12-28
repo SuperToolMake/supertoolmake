@@ -1,6 +1,7 @@
 {
   "name": "@supertoolmake/frontend-core",
   "private": true,
+  "type": "module",
   "version": "0.0.0",
   "description": "SuperToolMake frontend core libraries used in builder and client",
   "author": "Budibase",
