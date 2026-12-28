@@ -140,14 +140,12 @@ describe("Screens store", () => {
   })
 
   it("Marks a valid screen as selected", ({ bb }) => {
-    const screens = [...new Array(2)].map(() => getScreenFixture().json())
+    const screen = { ...getScreenFixture().json(), _id: getScreenDocId() }
+    bb.screenStore.syncAppScreens(createAppPackageResponse([screen]))
+    bb.screenStore.select(screen._id)
 
-    bb.screenStore.syncAppScreens(createAppPackageResponse(screens))
-    expect(bb.store.screens.length).toBe(2)
-
-    bb.screenStore.select(screens[0]._id!)
-
-    expect(bb.store.selectedScreenId).toEqual(screens[0]._id)
+    expect(bb.store.selectedScreenId).toEqual(screen._id)
+    expect(componentStore.select).toHaveBeenCalledWith(`${screen._id}-screen`)
   })
 
   it("Skip selecting a screen if it is not present", ({ bb }) => {

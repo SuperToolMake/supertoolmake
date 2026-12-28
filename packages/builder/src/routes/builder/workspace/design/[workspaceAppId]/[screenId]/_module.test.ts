@@ -4,6 +4,7 @@ import { get, writable } from "svelte/store"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { componentStore, screenStore } from "@/stores/builder"
 import { createAppPackageResponse, getScreenFixture } from "@/stores/builder/tests/fixtures"
+import { auth } from "@/stores/portal/auth"
 import ComponentSettingsPanel from "./_components/Component/ComponentSettingsPanel.svelte"
 import NavigationPanel from "./_components/Navigation/index.svelte"
 import ScreenSettingsPanel from "./_components/Screen/index.svelte"
@@ -38,6 +39,7 @@ first.props._children = [child]
 describe("Screen editor selection", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     route.set({ screenId: first._id })
     screenStore.reset()
     componentStore.reset()
@@ -78,6 +80,65 @@ describe("Screen editor selection", () => {
     await tick()
 
     expect(get(componentStore).selectedComponentId).toBe("screen_b-screen")
+  })
+
+  it("restores each screen's last selection without navigating", async () => {
+    render(ScreenLayout)
+    componentStore.select(child._id!)
+    await tick()
+    route.set({ screenId: second._id })
+    await tick()
+    componentStore.select("screen_b-navigation")
+    await tick()
+    route.set({ screenId: first._id })
+    await tick()
+
+    expect(get(componentStore).selectedComponentId).toBe(child._id)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("restores the selection after a reload without reopening the add panel", async () => {
+    const editor = render(ScreenLayout)
+    componentStore.select(child._id!)
+    await tick()
+    await fireEvent.keyDown(document, { key: "Enter", ctrlKey: true })
+    editor.unmount()
+    screenStore.reset()
+    componentStore.reset()
+    screenStore.syncAppScreens(createAppPackageResponse([first]))
+    render(ScreenLayout)
+
+    expect(get(componentStore).selectedComponentId).toBe(child._id)
+    expect(screen.queryByText("Add component")).toBeNull()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("ignores a saved selection that no longer exists", async () => {
+    render(ScreenLayout)
+    componentStore.select(child._id!)
+    await tick()
+    route.set({ screenId: second._id })
+    await tick()
+    const updated = { ...first, props: { ...first.props, _children: [] } }
+    screenStore.syncAppScreens(createAppPackageResponse([updated, second]))
+    route.set({ screenId: first._id })
+    await tick()
+
+    expect(get(componentStore).selectedComponentId).toBe("screen_a-screen")
+  })
+
+  it("forgets the selection when the session ends", async () => {
+    const editor = render(ScreenLayout)
+    componentStore.select(child._id!)
+    await tick()
+    editor.unmount()
+    auth.clearSession()
+    screenStore.reset()
+    componentStore.reset()
+    screenStore.syncAppScreens(createAppPackageResponse([first]))
+    render(ScreenLayout)
+
+    expect(get(componentStore).selectedComponentId).toBe("screen_a-screen")
   })
 
   it("returns to screen settings when the selected component disappears", async () => {

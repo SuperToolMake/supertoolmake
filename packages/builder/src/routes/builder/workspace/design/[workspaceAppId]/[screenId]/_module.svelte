@@ -11,6 +11,7 @@ import {
   selectedScreen,
   workspaceAppStore,
 } from "@/stores/builder"
+import { rememberComponent } from "@/stores/builder/componentSelections"
 import { setAddComponentPanel } from "./_components/addComponentPanel"
 import AppPanel from "./_components/AppPanel.svelte"
 import LeftPanel from "./_components/LeftPanel.svelte"
@@ -22,7 +23,11 @@ $: if ($selectedScreen?._id && !$selectedComponent) {
   componentStore.select(`${$selectedScreen._id}-screen`)
 }
 
+$: screenId = $screenStore.selectedScreenId
 $: componentId = $componentStore.selectedComponentId
+$: if (screenId && componentId) {
+  rememberComponent({ screenId, componentId })
+}
 $: if (componentId) {
   $isAddingComponent = false
 }
