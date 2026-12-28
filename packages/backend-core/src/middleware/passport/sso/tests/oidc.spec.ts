@@ -1,10 +1,6 @@
-import {
-  type JwtClaims,
-  type OIDCInnerConfig,
-  type SSOAuthDetails,
-  SSOProviderType,
-} from "@supertoolmake/types"
+import { type OIDCInnerConfig, type SSOAuthDetails, SSOProviderType } from "@supertoolmake/types"
 import mockStrategy from "@techpass/passport-openidconnect"
+import jwt from "jsonwebtoken"
 import nock from "nock"
 import { generator, structures } from "../../../../../tests"
 import * as oidc from "../oidc"
@@ -29,7 +25,7 @@ describe("oidc", () => {
   })
 
   describe("strategyFactory", () => {
-    it("should create successfully create an oidc strategy", async () => {
+    it("registers a nine-argument verifier to receive both profiles and all tokens", async () => {
       const strategyConfiguration = await oidc.fetchStrategyConfig(oidcConfig, callbackUrl)
       await oidc.strategyFactory(strategyConfiguration, mockSaveUser)
 
@@ -42,7 +38,8 @@ describe("oidc", () => {
         clientSecret: oidcConfig.clientSecret,
         callbackURL: callbackUrl,
       }
-      expect(mockStrategy).toHaveBeenCalledWith(expectedOptions, expect.anything())
+      expect(mockStrategy).toHaveBeenCalledWith(expectedOptions, expect.any(Function))
+      expect(jest.mocked(mockStrategy).mock.calls[0][1]).toHaveLength(9)
     })
   })
 
@@ -50,99 +47,62 @@ describe("oidc", () => {
     const details: SSOAuthDetails = structures.sso.authDetails()
     details.providerType = SSOProviderType.OIDC
     const profile = details.profile!
-    const issuer = profile.provider
+    let authenticateFn: ReturnType<typeof oidc.buildVerifyFn>
+    let uiProfile: typeof profile
+    let idProfile: mockStrategy.Profile
+    let idTokenVerified: boolean | undefined
 
-    const sub = generator.string()
-    const idToken = generator.string()
-    const params = {}
-
-    let authenticateFn: any
-    let uiProfile: {
-      id?: string
-      name?: { givenName?: string; familyName?: string }
-      _json?: {
-        email?: string
-        email_verified?: boolean
-        picture?: string
-      }
-      provider?: string
-    }
-    let idProfile: {
-      id?: string
-      name?: { givenName?: string; familyName?: string }
-      emails?: { value: string }[]
-      username?: string
-      _json?: {
-        email?: string
-        email_verified?: boolean
-      }
-    }
-
-    beforeEach(async () => {
+    beforeEach(() => {
       jest.clearAllMocks()
       authenticateFn = oidc.buildVerifyFn(mockSaveUser)
-      uiProfile = {
-        id: profile.id,
-        name: profile.name,
-        _json: { ...profile._json },
-        provider: profile.provider,
-      }
+      uiProfile = { ...profile, _json: { ...profile._json } }
       idProfile = {
         id: profile.id,
         name: profile.name,
         emails: [{ value: details.email! }],
         username: details.email,
-        _json: { email: details.email, email_verified: true },
       }
+      idTokenVerified = true
     })
 
-    async function authenticate() {
-      // Normalize profiles to simulate what the passport strategy does
-      const profileJson: Record<string, any> = { ...(uiProfile?._json || {}) }
-      if (!profileJson.email && idProfile.emails?.length) {
-        profileJson.email = idProfile.emails[0].value
-        profileJson.email_verified = idProfile._json?.email_verified
-      }
-
-      const normalizedProfile = {
-        id: uiProfile?.id || profile.id,
-        name: uiProfile?.name || profile.name,
-        _json: profileJson,
-        provider: uiProfile?.provider,
-      }
-
-      const normalizedClaims: JwtClaims = {
-        email: uiProfile?._json?.email || idProfile.emails?.[0]?.value,
-        email_verified: idProfile._json?.email_verified,
-        preferred_username: idProfile.username,
-      }
-
+    async function authenticate({ skipUserInfo = false } = {}) {
+      const idToken = jwt.sign(
+        {
+          sub: idProfile.id,
+          email: idProfile.emails?.[0]?.value,
+          email_verified: idTokenVerified,
+          preferred_username: idProfile.username,
+        },
+        "test-secret"
+      )
       await authenticateFn(
-        issuer,
-        sub,
-        normalizedProfile,
-        normalizedClaims,
+        details.provider,
+        skipUserInfo ? undefined : uiProfile,
+        idProfile,
+        {},
+        idToken,
         details.oauth2.accessToken,
         details.oauth2.refreshToken,
-        idToken,
-        params,
+        {},
         mockDone
       )
     }
 
-    it("passes auth details to sso module", async () => {
+    it("passes the access and refresh tokens to SSO in their correct positions", async () => {
       await authenticate()
 
       expect(sso.authenticate).toHaveBeenCalledWith(details, false, mockDone, mockSaveUser, false)
     })
 
-    it("uses JWT email to get email", async () => {
-      delete uiProfile._json?.email
-
-      await authenticate()
+    it("uses a verified ID token email when UserInfo is absent", async () => {
+      await authenticate({ skipUserInfo: true })
 
       expect(sso.authenticate).toHaveBeenCalledWith(
-        expect.objectContaining({ email: details.email }),
+        expect.objectContaining({
+          userId: profile.id,
+          email: details.email,
+          emailVerified: true,
+        }),
         false,
         mockDone,
         mockSaveUser,
@@ -150,13 +110,28 @@ describe("oidc", () => {
       )
     })
 
-    it("marks email as unverified when the userinfo email_verified claim is false", async () => {
-      uiProfile._json!.email_verified = false
+    it("rejects UserInfo for a different subject", async () => {
+      uiProfile.id = "different-subject"
+
+      await authenticate()
+
+      expect(mockDone).toHaveBeenCalledWith(
+        new Error("OIDC UserInfo subject does not match the ID token")
+      )
+      expect(sso.authenticate).not.toHaveBeenCalled()
+    })
+
+    it("does not transfer ID token verification to a different UserInfo email", async () => {
+      uiProfile._json.email = "userinfo@example.com"
+      uiProfile._json.email_verified = false
 
       await authenticate()
 
       expect(sso.authenticate).toHaveBeenCalledWith(
-        expect.objectContaining({ emailVerified: false }),
+        expect.objectContaining({
+          email: "userinfo@example.com",
+          emailVerified: false,
+        }),
         false,
         mockDone,
         mockSaveUser,
@@ -165,8 +140,8 @@ describe("oidc", () => {
     })
 
     it("marks email as unverified when no email_verified claim is present", async () => {
-      delete uiProfile._json?.email_verified
-      delete idProfile._json
+      delete uiProfile._json.email_verified
+      idTokenVerified = undefined
 
       await authenticate()
 
@@ -180,8 +155,8 @@ describe("oidc", () => {
     })
 
     it("uses id token email_verified when userinfo has no email", async () => {
-      delete uiProfile._json?.email
-      idProfile._json = { email: details.email, email_verified: false }
+      delete uiProfile._json.email
+      idTokenVerified = false
 
       await authenticate()
 
@@ -203,7 +178,7 @@ describe("oidc", () => {
     })
 
     it("uses id token username to get email", async () => {
-      delete uiProfile._json?.email
+      delete uiProfile._json.email
       delete idProfile.emails
 
       await authenticate()
@@ -230,15 +205,6 @@ describe("oidc", () => {
       )
     })
 
-    it("uses invalid id token username to get email", async () => {
-      delete uiProfile._json?.email
-      delete idProfile.emails
-
-      idProfile.username = "invalidUsername"
-
-      await expect(authenticate()).rejects.toThrow("Could not determine user email from profile")
-    })
-
     it("normalizes uppercase emails before authenticating", async () => {
       const upperEmail = "MIKE.SEALEY@EXAMPLE.COM"
       uiProfile._json = { email: upperEmail }
@@ -260,10 +226,6 @@ describe("oidc", () => {
       const givenName = "Ada"
       const familyName = "Lovelace"
       uiProfile.name = {
-        givenName,
-        familyName,
-      }
-      idProfile.name = {
         givenName,
         familyName,
       }
@@ -290,13 +252,14 @@ describe("oidc", () => {
       )
     })
 
-    it("uses id token email when userinfo has no email", async () => {
-      delete uiProfile._json?.email
+    it("uses the ID token verification flag when UserInfo has no email", async () => {
+      delete uiProfile._json.email
+      uiProfile._json.email_verified = false
 
       await authenticate()
 
       expect(sso.authenticate).toHaveBeenCalledWith(
-        expect.objectContaining({ email: details.email }),
+        expect.objectContaining({ email: details.email, emailVerified: true }),
         false,
         mockDone,
         mockSaveUser,
@@ -304,12 +267,16 @@ describe("oidc", () => {
       )
     })
 
-    it("throws when no email source is available", async () => {
-      delete uiProfile._json?.email
+    it("reports an invalid preferred username to Passport when no email is available", async () => {
+      delete uiProfile._json.email
       delete idProfile.emails
       idProfile.username = "invalidUsername"
 
-      await expect(authenticate()).rejects.toThrow("Could not determine user email from profile")
+      await authenticate()
+
+      expect(mockDone).toHaveBeenCalledWith(
+        new Error("Could not determine user email from profile")
+      )
     })
   })
 })
