@@ -6,19 +6,20 @@ export let disabled
 export let large = false
 </script>
 
-<!-- svelte-ignore a11y-no-static-element-interactions -->
-<!-- svelte-ignore a11y-click-events-have-key-events -->
-<div on:click class:disabled class="option" class:large>
+<button type="button" on:click {disabled} class="option" class:large>
   <div class="header">
     <div class="icon">
       <slot />
     </div>
     <Body size="S" color="var(--spectrum-global-color-gray-900)">{title}</Body>
   </div>
-</div>
+</button>
 
 <style>
   .option {
+    color: inherit;
+    font: inherit;
+    text-align: left;
     background-color: var(--background);
     border: 0.5px solid var(--spectrum-global-color-gray-200);
     padding: 10px 16px;
@@ -40,7 +41,10 @@ export let large = false
   }
 
   .icon {
-    display: flex;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
     margin-right: 8px;
   }
 
@@ -48,7 +52,7 @@ export let large = false
     margin: 0;
   }
 
-  .disabled {
+  .option:disabled {
     opacity: 0.5;
     pointer-events: none;
   }
