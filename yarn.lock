@@ -7212,7 +7212,7 @@ __metadata:
     supertest: "npm:7.2.2"
     svelte: "npm:5.57.2"
     swagger-jsdoc: "npm:6.1.0"
-    tar: "npm:8.0.2"
+    tar: "npm:8.1.4"
     timekeeper: "npm:2.2.0"
     tmp: "npm:0.2.7"
     typescript: "npm:5.9.2"
@@ -19148,10 +19148,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.0.2":
-  version: 8.0.2
-  resolution: "tar@npm:8.0.2"
-  checksum: 10c0/fbdf2240bbcf40e8a04a33f5ce5a0de51265bebc09a6a9fdefe913cd0ed15b26d7144d94fb5f535d8b2f1ab6a122b492b197310f533a73c9d5e7aee040a33157
+"tar@npm:8.1.4":
+  version: 8.1.4
+  resolution: "tar@npm:8.1.4"
+  checksum: 10c0/742611a44fe46338d9f13e82b260db0171fc262ffbac794b62ae3d0d61ece925687e7c93a7bafbb2680f28d3537d5ca2ca8981879e61161568496942bde948f7
   languageName: node
   linkType: hard
 
